@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  annuiteit, extraVoorDoel, maakSituatie, maand, maandrente, renteverloop, schema, spaarvergelijking, startjaarVan, vergelijk,
+  annuiteit, extraInMaand, extraVoorDoel, maakSituatie, maand, maandrente, renteverloop, schema, spaarvergelijking, startjaarVan, vergelijk,
 } from '../site/js/model.js';
-import { RENTE, rentevastePeriode } from '../site/js/regels.js';
+import { REGELINGEN, RENTE, RENTEVAST_JAREN, rentevastePeriode } from '../site/js/regels.js';
 import { kalibreer, simuleer } from '../site/js/simulatie.js';
 
 const nu = maand(2030);
@@ -83,6 +83,27 @@ test('startjaar en resterende looptijd geven dezelfde uitkomst', () => {
   const b = maakSituatie({ schuld: 10000, regeling: 'sf15', nu, resterend: 120 });
   assert.deepEqual(a, b);
   assert.equal(startjaarVan(b), 2025);
+});
+
+test('extra bedrag stijgt per kalenderjaar en laat december buiten beschouwing', () => {
+  const plan = { perMaand: 60, indexeer: true, december: true };
+  const start = maand(2030, 11);
+  assert.equal(extraInMaand(plan, start, maand(2030, 12)), 60);
+  bijna(extraInMaand(plan, start, maand(2031, 1)), 60 * 1.02, 1e-9);
+  bijna(extraInMaand(plan, start, maand(2032, 12)), 60 * 1.02 ** 2, 1e-9);
+  assert.equal(extraInMaand({ perMaand: 60 }, start, maand(2035)), 60);
+  assert.equal(extraInMaand({}, start, maand(2035)), 0);
+});
+
+test('langste looptijd: de rentevaste periode blijft binnen vijf jaar, in elke maand', () => {
+  for (const [regeling, { looptijd, aanloop }] of Object.entries(REGELINGEN)) {
+    for (let m = 1; m <= 12; m++) {
+      const s = maakSituatie({ schuld: 10000, regeling, nu: maand(2030, m), resterend: (looptijd + aanloop) * 12 });
+      assert.equal(startjaarVan(s), 2030 + aanloop);
+      const { van, totEnMet } = rentevastePeriode(regeling, startjaarVan(s), 2030);
+      assert.ok(van <= 2030 && totEnMet >= 2030 && totEnMet < 2030 + RENTEVAST_JAREN);
+    }
+  }
 });
 
 test('aanloopfase: wel rente, geen verplicht bedrag', () => {

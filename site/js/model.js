@@ -27,8 +27,14 @@ export function maakSituatie({ schuld, regeling, nu, startjaar, resterend }) {
   return { schuld, regeling, nu, eind, aflosStart: eind - looptijd * 12 + eersteMaand - 1, minimum };
 }
 
-/** Eerste jaar van de aflosfase, ook als alleen de resterende looptijd bekend is. */
-export const startjaarVan = (situatie) => Math.round(situatie.eind / 12) - REGELINGEN[situatie.regeling].looptijd;
+/**
+ * Eerste jaar van de aflosfase, ook als alleen de resterende looptijd bekend is.
+ * Dan ronden we af op hele jaren, maar nooit voorbij de lopende aanloopfase.
+ */
+export function startjaarVan({ regeling, nu, eind }) {
+  const { looptijd, aanloop } = REGELINGEN[regeling];
+  return Math.min(Math.round(eind / 12) - looptijd, jaarVan(nu) + aanloop);
+}
 
 /**
  * Renteverloop: nu `rente` tot en met december van `vastTot`, daarna elke vijf jaar een nieuwe rente.
@@ -42,6 +48,11 @@ export function renteverloop(situatie, { rente, vastTot, later }) {
     k++;
   }
   return perioden;
+}
+
+/** Extra bedrag in maand `m`, met de jaarlijkse verhoging maar zonder de dubbele betaling in december. */
+export function extraInMaand({ perMaand = 0, indexeer = false }, nu, m) {
+  return indexeer ? perMaand * Math.pow(1 + INFLATIE / 100, jaarVan(m) - jaarVan(nu)) : perMaand;
 }
 
 /**
@@ -64,7 +75,7 @@ export function schema(situatie, perioden, plan = {}, basis = null) {
   const betaald = new Float64Array(n);
   const wettelijk = new Float64Array(n);
   const extra = new Float64Array(n);
-  const { perMaand = 0, indexeer = false, december = false, eenmalig = 0, eenmaligIn = 0, verlagen = false } = plan;
+  const { december = false, eenmalig = 0, eenmaligIn = 0, verlagen = false } = plan;
 
   let schuld = situatie.schuld;
   let r = 0;
@@ -94,8 +105,7 @@ export function schema(situatie, perioden, plan = {}, basis = null) {
     const verplicht = basis && !verlagen ? basis.wettelijk[i] : wet;
     wettelijk[i] = verplicht;
 
-    let bovenop = perMaand;
-    if (indexeer) bovenop *= Math.pow(1 + INFLATIE / 100, jaarVan(m) - jaarVan(nu));
+    let bovenop = extraInMaand(plan, nu, m);
     if (december && m % 12 === 11) bovenop += verplicht + bovenop;
     extra[i] = bovenop;
 

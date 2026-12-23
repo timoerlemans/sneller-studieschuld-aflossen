@@ -1,5 +1,5 @@
 import { INFLATIE, LAATSTE_JAAR, REGELINGEN, RENTE, RENTEVAST_JAREN, GECONTROLEERD, rentevastePeriode, renteIn } from './regels.js';
-import { extraVoorDoel, jaarVan, maakSituatie, maand, renteverloop, schema, spaarvergelijking, startjaarVan, vergelijk } from './model.js';
+import { extraInMaand, extraVoorDoel, jaarVan, maakSituatie, maand, renteverloop, schema, spaarvergelijking, startjaarVan, vergelijk } from './model.js';
 import { simuleer } from './simulatie.js';
 import { tekenGrafiek } from './grafiek.js';
 
@@ -37,7 +37,8 @@ const vandaag = new Date();
 /** We rekenen vanaf de eerstvolgende maand. */
 const NU = maand(vandaag.getFullYear(), vandaag.getMonth() + 2);
 const DIT_JAAR = jaarVan(NU);
-let renteHandmatig = false;
+/** Rentevelden die de gebruiker zelf wijzigde; de andere volgen uit regeling en looptijd. */
+const renteHandmatig = new Set();
 /** Bedragvelden die de gebruiker zelf invulde; de andere krijgen een voorstel dat bij de schuld past. */
 const zelfGekozen = new Set();
 
@@ -97,19 +98,25 @@ function leesSituatie() {
 }
 
 function vulRente(situatie) {
-  if (situatie && !renteHandmatig) {
+  let geschat = false;
+  if (situatie) {
     const p = rentevastePeriode(situatie.regeling, startjaarVan(situatie), DIT_JAAR);
-    $('rente').value = getal(p.rente, 2);
-    opties($('vasttot'), Array.from({ length: RENTEVAST_JAREN }, (_, i) => [DIT_JAAR + i, DIT_JAAR + i]), p.totEnMet);
-    $('later').value = getal(renteIn(situatie.regeling, LAATSTE_JAAR), 2);
+    geschat = !p.bekend && !renteHandmatig.has('rente');
+    if (!renteHandmatig.has('rente')) $('rente').value = getal(p.rente, 2);
+    if (!renteHandmatig.has('vasttot')) opties($('vasttot'), Array.from({ length: RENTEVAST_JAREN }, (_, i) => [DIT_JAAR + i, DIT_JAAR + i]), p.totEnMet);
+    if (!renteHandmatig.has('later')) $('later').value = getal(renteIn(situatie.regeling, LAATSTE_JAAR), 2);
+    $('rente-schatting').textContent = `Wij kennen het DUO-tarief voor ${p.van} nog niet en gebruiken dat van ${LAATSTE_JAAR}. Vul je eigen rente in; die staat in Mijn DUO.`;
   }
+  $('rente-schatting').hidden = !geschat;
   const rente = lees($('rente').value);
   const later = lees($('later').value);
   const klopt = [rente, later].every((r) => r !== null && r >= 0 && r <= 15);
   fout('rente', klopt ? '' : 'Vul percentages in tussen 0 en 15.', 'rente', 'later');
   const vastTot = Number($('vasttot').value);
-  $('rente-kort').textContent = klopt ? `Je rente is ${procent(rente)}, vast tot en met ${vastTot}` : 'Rente';
-  $('rente-reset').hidden = !renteHandmatig;
+  $('rente-kort').textContent = klopt
+    ? `Je rente is ${geschat ? 'naar schatting ' : ''}${procent(rente)}, vast tot en met ${vastTot}${renteHandmatig.has('later') ? `, daarna ${procent(later)}` : ''}`
+    : 'Rente';
+  $('rente-reset').hidden = renteHandmatig.size === 0;
   if (!klopt) $('renteblok').open = true;
   return klopt ? { rente, vastTot, later } : null;
 }
@@ -227,10 +234,23 @@ const klaarTekst = (m) => (m === 0 ? 'meteen' : datum(NU + m - 1));
 /** Korte vorm voor in tabellen. */
 const klaarKort = (m) => (m === 0 ? 'meteen' : datumKort(NU + m - 1));
 
+/** Zin onder de kop bij een eenmalige aflossing. `i` is de maand waarvan we het maandbedrag tonen. */
+function uitlegEenmalig(i) {
+  const { situatie, plan, basis, keuze: k, maandenEerder } = stand;
+  if (!plan.eenmalig) return 'Vul een bedrag in om te zien wat het oplevert.';
+  if (basis.klaar <= plan.eenmaligIn) return 'Je schuld is op dat moment al weg.';
+  if (k.klaar === plan.eenmaligIn) return 'Je schuld is dan in één keer weg.';
+  if (!plan.verlagen) return 'Je blijft daarna hetzelfde maandbedrag betalen.';
+  if (maandenEerder > 0) return `Je maandbedrag kan niet lager worden dan het wettelijke minimum van ${euroCent(situatie.minimum)}. Daardoor ben je toch eerder klaar.`;
+  if (k.wettelijk[i] < basis.wettelijk[i]) return 'Je einddatum blijft gelijk en je maandbedrag gaat omlaag.';
+  return 'Je betaalt al het wettelijke minimum, dus je maandbedrag gaat niet omlaag.';
+}
+
 function toonHoofd() {
   const { soort, plan, basis, keuze: k, bespaard, maandenEerder, sparen, spaarrente } = stand;
   const winst = `je bespaart **${euro(bespaard)}** aan rente`;
   const eerder = maandenEerder > 0 ? ` en bent **${duur(maandenEerder)}** eerder klaar` : '';
+  const nIndex = Math.max(soort === 'eenmalig' ? plan.eenmaligIn : 0, stand.situatie.aflosStart - NU);
   let hoofd;
   let onder;
 
@@ -250,17 +270,14 @@ function toonHoofd() {
   } else {
     const wat = soort === 'maand' ? `Met ${euro(plan.perMaand)} per maand extra ` : `Met ${euro(plan.eenmalig)} in één keer `;
     hoofd = bespaard < 0.5 && !maandenEerder ? `${wat}bespaar je **niets**` : wat + (bespaard < 0.5 ? `ben je **${duur(maandenEerder)}** eerder klaar` : winst.replace('je bespaart', 'bespaar je') + eerder.replace(' en bent', ' en ben je'));
-    onder = soort === 'maand' ? 'Vergeleken met alleen je wettelijke maandbedrag betalen.'
-      : plan.verlagen ? 'Je einddatum blijft gelijk en je maandbedrag gaat omlaag.' : 'Je blijft daarna hetzelfde maandbedrag betalen.';
+    onder = soort === 'maand' ? 'Vergeleken met alleen je wettelijke maandbedrag betalen.' : uitlegEenmalig(nIndex);
   }
   zet($('hoofd'), hoofd);
   $('onder').textContent = onder;
 
-  const i = soort === 'eenmalig' ? plan.eenmaligIn : 0;
-  const nIndex = Math.max(i, stand.situatie.aflosStart - NU);
   const maandBasis = basis.wettelijk[nIndex];
-  // December-bedragen zijn eenmalig hoger en horen niet in het gewone maandbedrag.
-  const maandKeuze = k.klaar <= nIndex ? 0 : k.wettelijk[nIndex] + (plan.perMaand ?? 0);
+  const extra = extraInMaand(plan, NU, NU + nIndex);
+  const maandKeuze = k.klaar <= nIndex ? 0 : k.wettelijk[nIndex] + extra;
   const vanaf = nIndex ? ` vanaf ${datumKort(NU + nIndex)}` : '';
   const rijen = [
     ['Rente die je nog betaalt', euro(k.totaleRente), euro(basis.totaleRente)],
@@ -270,12 +287,16 @@ function toonHoofd() {
   $('kol-keuze').textContent = soort === 'sparen' ? 'Aflossen' : 'Met extra';
   $('kol-basis').textContent = soort === 'sparen' ? 'Sparen' : 'Niets extra';
   if (soort === 'sparen') {
-    rijen[2][2] = rijen[2][1];
-    rijen[2][0] = `Uitgave per maand${vanaf}`;
+    // Beide varianten geven evenveel uit, ook als de schuld bij aflossen al weg is.
+    const uitgave = euro(maandBasis + extra);
+    rijen[2] = [`Uitgave per maand${vanaf}`, uitgave, uitgave];
     rijen.push([`Spaargeld eind ${datumKort(stand.situatie.eind - 1)}`, euro(sparen.aflossen), euro(sparen.sparen)]);
   }
   $('kern').replaceChildren(...rijen.map((r) => rij(r)));
 }
+
+/** Gaat er nog een nieuwe rente in voordat de schuld zonder extra aflossen weg is? */
+const krijgtNieuweRente = () => maand(stand.rente.vastTot + 1) < NU + stand.basis.klaar;
 
 function toonWaarschuwing() {
   const { situatie, rente, bedrag } = stand;
@@ -283,8 +304,7 @@ function toonWaarschuwing() {
   zet($('draagkracht'), `**${later ? 'Ga je straks minder betalen' : 'Betaal je nu minder'} dan ${euro(bedrag)} per maand?** Dan klopt deze uitkomst niet. DUO verlaagt je maandbedrag als je inkomen laag is, en wat na de looptijd overblijft wordt kwijtgescholden. Extra aflossen kan dan minder opleveren, of zelfs niets.`
     + (situatie.regeling === 'sf35' ? ' Dat speelt vooral bij SF35, omdat je daar naar verhouding weinig hoeft te betalen.' : ''));
 
-  const wissel = maand(rente.vastTot + 1) < situatie.eind;
-  const tip = wissel && (rente.rente === 0 ? rente.later > 0 : rente.later - rente.rente >= 0.5);
+  const tip = krijgtNieuweRente() && (rente.rente === 0 ? rente.later > 0 : rente.later - rente.rente >= 0.5);
   $('rentetip').hidden = !tip;
   if (tip) {
     zet($('rentetip'), rente.rente === 0
@@ -339,7 +359,7 @@ function toonJaren() {
 }
 
 function toonVarianten() {
-  const { soort, situatie, perioden, plan, bedrag, spaarrente } = stand;
+  const { soort, situatie, perioden, plan, bedrag, spaarrente, basis } = stand;
   let kop;
   let uitleg;
   let hoofd;
@@ -364,7 +384,9 @@ function toonVarianten() {
     kop = 'Andere bedragen';
     uitleg = 'Van een tiende van je schuld tot alles in één keer. Klik er een aan om hem te kiezen.';
     hoofd = ['Eenmalig', 'Bespaart', 'Klaar'];
-    rijen = uniek([...[0.1, 0.2, 0.35, 0.5].map((f) => rondBedrag(situatie.schuld * f)).filter((x) => x < situatie.schuld), Math.ceil(situatie.schuld)], plan.eenmalig).map((x) => {
+    // De schuld op het gekozen moment: in de aanloopfase groeit die nog door de rente.
+    const alles = Math.ceil(basis.saldo[plan.eenmaligIn]);
+    rijen = uniek([...[0.1, 0.2, 0.35, 0.5].map((f) => rondBedrag(alles * f)).filter((x) => x < alles), alles], plan.eenmalig).map((x) => {
       const v = vergelijk(situatie, perioden, { ...plan, eenmalig: x });
       return [euro(x), kies('eenmalig', getal(x, x % 1 ? 2 : 0)), x === plan.eenmalig, euro(v.bespaard), klaarKort(v.keuze.klaar)];
     });
@@ -409,9 +431,8 @@ function toonSimulatie() {
   if (!$('onzeker').open || !stand) return;
   // Kort wachten, zodat typen niet hapert.
   simWacht = setTimeout(() => {
-    const { situatie, rente, plan, basis, soort } = stand;
-    const wissel = maand(rente.vastTot + 1);
-    const zeker = wissel >= NU + basis.klaar;
+    const { situatie, rente, plan, soort } = stand;
+    const zeker = !krijgtNieuweRente();
     $('sim-beeld').hidden = zeker;
     if (zeker) {
       $('sim-tekst').textContent = 'Je schuld is weg voordat er een nieuwe rente ingaat. De uitkomst hierboven hangt dus niet af van toekomstige rentes.';
@@ -449,15 +470,19 @@ vulStartjaren();
 $('invoer').addEventListener('submit', (e) => e.preventDefault());
 $('invoer').addEventListener('input', (e) => {
   const { id, name } = e.target;
-  if (['rente', 'later', 'vasttot'].includes(id)) renteHandmatig = true;
+  if (['rente', 'later', 'vasttot'].includes(id)) renteHandmatig.add(id);
   if (['permaand', 'eenmalig'].includes(id)) zelfGekozen.add(id);
   if (name === 'regeling') vulStartjaren();
-  // Een andere regeling of looptijd hoort bij een andere rente.
-  if (['regeling', 'looptijd'].includes(name) || ['startjaar', 'jaren', 'maanden'].includes(id)) renteHandmatig = false;
+  // Een andere looptijd hoort bij een andere rentevaste periode. De verwachte rente daarna hangt alleen van de regeling af.
+  if (name === 'regeling') renteHandmatig.clear();
+  if (name === 'looptijd' || ['startjaar', 'jaren', 'maanden'].includes(id)) {
+    renteHandmatig.delete('rente');
+    renteHandmatig.delete('vasttot');
+  }
   reken();
 });
 $('rente-reset').addEventListener('click', () => {
-  renteHandmatig = false;
+  renteHandmatig.clear();
   reken();
 });
 $('onzeker').addEventListener('toggle', toonSimulatie);
