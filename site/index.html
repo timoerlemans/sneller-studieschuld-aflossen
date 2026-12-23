@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studieschuld extra aflossen: wat levert het op?</title>
+<meta name="description" content="Bereken wat extra aflossen op je studieschuld bij DUO oplevert: per maand, in één keer, met een doeldatum of vergeleken met sparen. Je gegevens blijven in je browser.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230047d6'/%3E%3Cpath d='M7 9l18 14' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header class="kop">
+  <h1>Wat levert extra aflossen op je studieschuld op?</h1>
+  <p>Vul je schuld in en vergelijk. Alles wordt in je browser berekend; je gegevens worden nergens naartoe gestuurd of bewaard.</p>
+</header>
+
+<main class="indeling">
+<form id="invoer" class="invoer" novalidate autocomplete="off">
+  <h2>Jouw studieschuld</h2>
+
+  <div class="veld">
+    <label for="schuld">Hoogte van je schuld</label>
+    <div class="metteken"><span aria-hidden="true">€</span><input id="schuld" inputmode="decimal" aria-describedby="schuld-fout schuld-hulp"></div>
+    <p class="hulp" id="schuld-hulp">Je vindt het bedrag in Mijn DUO, onder Mijn schulden.</p>
+    <p class="fout" id="schuld-fout" role="alert"></p>
+  </div>
+
+  <fieldset class="veld">
+    <legend>Aflosregeling</legend>
+    <div class="keuzes">
+      <label><input type="radio" name="regeling" value="sf35" checked><span><b>SF35</b><small>35 jaar. Als je voor het eerst studiefinanciering kreeg voor hbo of universiteit vanaf studiejaar 2015-2016, of voor mbo vanaf 2023-2024.</small></span></label>
+      <label><input type="radio" name="regeling" value="sf15"><span><b>SF15</b><small>15 jaar. Meestal als je eerder begon. Kies dit ook voor SF15-oud.</small></span></label>
+      <label><input type="radio" name="regeling" value="lllk"><span><b>Levenlanglerenkrediet</b><small>15 jaar. Een aparte lening voor collegegeld.</small></span></label>
+    </div>
+    <p class="hulp">Weet je het niet zeker? In Mijn DUO staat welke regeling voor jou geldt. Heb je meer schulden, reken ze dan apart door. DUO boekt een extra aflossing op de schuld met de hoogste rente.</p>
+  </fieldset>
+
+  <fieldset class="veld">
+    <legend>Looptijd</legend>
+    <div class="segment">
+      <label><input type="radio" name="looptijd" value="start" checked><span>Startjaar</span></label>
+      <label><input type="radio" name="looptijd" value="rest"><span>Resterende tijd</span></label>
+    </div>
+    <div id="blok-start">
+      <label for="startjaar">Eerste jaar waarin je moet aflossen</label>
+      <select id="startjaar"></select>
+      <p class="hulp" id="startjaar-hulp"></p>
+    </div>
+    <div id="blok-rest" hidden>
+      <div class="naast">
+        <div><label for="jaren">Jaren</label><input id="jaren" type="number" inputmode="numeric" min="0" max="37" step="1"></div>
+        <div><label for="maanden">Maanden</label><input id="maanden" type="number" inputmode="numeric" min="0" max="11" step="1" value="0"></div>
+      </div>
+    </div>
+    <p class="fout" id="looptijd-fout" role="alert"></p>
+  </fieldset>
+
+  <details class="veld" id="renteblok">
+    <summary><span id="rente-kort">Rente</span></summary>
+    <p class="hulp">Ingevuld op basis van je regeling en looptijd. Klopt het niet met Mijn DUO, pas het dan aan.</p>
+    <div class="naast">
+      <div><label for="rente">Rente nu</label><div class="metteken na"><input id="rente" inputmode="decimal" aria-describedby="rente-fout"><span aria-hidden="true">%</span></div></div>
+      <div><label for="vasttot">Vast tot en met</label><select id="vasttot"></select></div>
+    </div>
+    <label for="later">Verwachte rente daarna</label>
+    <div class="metteken na"><input id="later" inputmode="decimal" aria-describedby="rente-fout later-hulp"><span aria-hidden="true">%</span></div>
+    <p class="hulp" id="later-hulp">Niemand kent deze rente. We gebruiken het nieuwste DUO-tarief als uitgangspunt.</p>
+    <p class="fout" id="rente-fout" role="alert"></p>
+    <button type="button" class="stil" id="rente-reset" hidden>Weer automatisch invullen</button>
+  </details>
+
+  <h2>Wat wil je uitrekenen?</h2>
+  <fieldset class="veld">
+    <legend class="weg">Situatie</legend>
+    <div class="situaties">
+      <label><input type="radio" name="situatie" value="maand" checked><span>Elke maand extra</span></label>
+      <label><input type="radio" name="situatie" value="eenmalig"><span>Eén keer extra</span></label>
+      <label><input type="radio" name="situatie" value="doel"><span>Klaar in een jaar dat ik kies</span></label>
+      <label><input type="radio" name="situatie" value="sparen"><span>Aflossen of sparen</span></label>
+    </div>
+  </fieldset>
+
+  <div class="veld" data-voor="maand sparen" id="veld-maand">
+    <label for="permaand">Extra per maand</label>
+    <div class="metteken"><span aria-hidden="true">€</span><input id="permaand" inputmode="decimal" aria-describedby="permaand-hulp permaand-fout"></div>
+    <p class="hulp" id="permaand-hulp"></p>
+    <p class="fout" id="permaand-fout" role="alert"></p>
+  </div>
+  <div class="veld" data-voor="maand">
+    <label class="vink"><input type="checkbox" id="indexeer"><span>Elk jaar 2% verhogen<small>Zo groeit het extra bedrag mee met de inflatie.</small></span></label>
+    <label class="vink"><input type="checkbox" id="december"><span>In december dubbel betalen<small>Je hele maandbedrag nog een keer, bijvoorbeeld van je dertiende maand.</small></span></label>
+  </div>
+  <div class="veld" data-voor="eenmalig sparen">
+    <label for="eenmalig">Eenmalig bedrag</label>
+    <div class="metteken"><span aria-hidden="true">€</span><input id="eenmalig" inputmode="decimal" aria-describedby="eenmalig-fout"></div>
+    <p class="fout" id="eenmalig-fout" role="alert"></p>
+  </div>
+  <div class="veld" data-voor="eenmalig">
+    <label for="eenmaligin">Wanneer</label>
+    <select id="eenmaligin"></select>
+  </div>
+  <fieldset class="veld" data-voor="eenmalig">
+    <legend>Wat doe je daarna?</legend>
+    <div class="keuzes">
+      <label><input type="radio" name="daarna" value="gelijk" checked><span><b>Hetzelfde maandbedrag blijven betalen</b><small>Je bent eerder klaar.</small></span></label>
+      <label><input type="radio" name="daarna" value="lager"><span><b>Een lager maandbedrag vragen</b><small>De einddatum blijft gelijk. DUO bepaalt of dit kan.</small></span></label>
+    </div>
+  </fieldset>
+  <div class="veld" data-voor="doel">
+    <label for="doeljaar">Schuldenvrij aan het eind van</label>
+    <select id="doeljaar"></select>
+  </div>
+  <div class="veld" data-voor="sparen">
+    <label for="spaarrente">Spaarrente</label>
+    <div class="metteken na"><input id="spaarrente" inputmode="decimal" value="2" aria-describedby="spaarrente-hulp spaarrente-fout"><span aria-hidden="true">%</span></div>
+    <p class="hulp" id="spaarrente-hulp">Vul de rente van je eigen spaarrekening in.</p>
+    <p class="fout" id="spaarrente-fout" role="alert"></p>
+  </div>
+</form>
+
+<div class="uitkomst">
+  <section id="leeg" class="leeg">
+    <h2>Je uitkomst verschijnt hier</h2>
+    <p id="leeg-tekst">Begin met de hoogte van je schuld.</p>
+  </section>
+
+  <div id="resultaat" hidden>
+    <section>
+      <p class="hoofd" id="hoofd" aria-live="polite"></p>
+      <p class="onder" id="onder"></p>
+      <table class="kern"><thead><tr><td></td><th scope="col" id="kol-keuze">Met extra</th><th scope="col" id="kol-basis">Niets extra</th></tr></thead><tbody id="kern"></tbody></table>
+      <p class="let" id="rentetip" hidden></p>
+      <p class="let" id="draagkracht"></p>
+    </section>
+
+    <section>
+      <h2 id="grafiek-kop">Zo daalt je schuld</h2>
+      <div class="legenda" id="legenda"></div>
+      <div class="grafiek" id="grafiek"></div>
+      <details><summary>Cijfers per jaar</summary><div class="tabel" tabindex="0" role="region" aria-label="Cijfers per jaar"><table><thead id="jaarkop"></thead><tbody id="jaren-tabel"></tbody></table></div></details>
+    </section>
+
+    <section id="varianten">
+      <h2 id="varianten-kop"></h2>
+      <p class="hulp" id="varianten-uitleg"></p>
+      <div class="tabel"><table class="kiesbaar"><thead id="varianten-hoofd"></thead><tbody id="varianten-rijen"></tbody></table></div>
+    </section>
+
+    <section>
+      <details id="onzeker"><summary>Wat als de rente anders uitpakt?</summary>
+        <p id="sim-tekst" aria-live="polite"></p>
+        <div id="sim-beeld">
+          <div class="legenda" id="sim-legenda"></div>
+          <div class="grafiek" id="sim-grafiek"></div>
+          <p class="hulp">Lijn: de middelste uitkomst. Donker vlak: de middelste helft van 1.000 simulaties. Licht vlak: 9 van de 10.</p>
+        </div>
+      </details>
+    </section>
+  </div>
+</div>
+</main>
+
+<footer class="uitleg">
+  <h2>Hoe we rekenen</h2>
+  <ul>
+    <li><b>Maandbedrag.</b> We rekenen met het wettelijke maandbedrag: het bedrag waarmee je schuld aan het eind van de looptijd precies weg is, met een wettelijk minimum. Bij elke nieuwe rente wordt het opnieuw berekend.</li>
+    <li><b>Rente.</b> De rente staat steeds vijf jaar vast, voor het eerst vanaf 1 januari nadat je studiefinanciering of krediet stopt. Voor de jaren daarna gebruiken we de verwachte rente die je zelf kunt aanpassen.</li>
+    <li><b>Extra aflossen.</b> Extra geld komt bovenop het bedrag dat je anders zou betalen, ook als DUO je maandbedrag later verlaagt. Voor extra aflossen betaal je geen boete.</li>
+    <li><b>Aflossen of sparen.</b> In beide gevallen geef je elke maand evenveel uit. Is je schuld eerder weg, dan zet je het vrijgekomen bedrag op je spaarrekening. Belasting over spaargeld in box 3 telt niet mee.</li>
+    <li><b>Simulatie.</b> De toekomstige rente schommelt willekeurig rond je verwachte rente. Hoe sterk, is geschat uit de DUO-tarieven <span id="bereik"></span>. Het is geen voorspelling.</li>
+    <li><b>Niet meegerekend.</b> Een lager maandbedrag door je inkomen, aflosvrije maanden, achterstanden en toekomstige wetswijzigingen.</li>
+  </ul>
+  <p>De regels en tarieven komen van DUO: <a href="https://duo.nl/particulier/studieschuld-terugbetalen/terugbetalingsregels.jsp">terugbetalingsregels</a>, <a href="https://www.duo.nl/particulier/rente/rente-voor-terugbetalers.jsp">rente</a> en <a href="https://duo.nl/particulier/eerder-of-extra-aflossen/index.jsp">extra aflossen</a>. <span id="controle"></span></p>
+  <p>Deze site is niet van DUO en geeft geen financieel advies. In Mijn DUO staan je eigen, geldende bedragen.</p>
+</footer>
+</body>
+</html>
