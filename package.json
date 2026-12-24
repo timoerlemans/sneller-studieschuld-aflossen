@@ -1,0 +1,11 @@
+{
+  "name": "studieschuldaflosser",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Statische rekensite: wat levert extra aflossen op je studieschuld op?",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test"
+  }
+}
