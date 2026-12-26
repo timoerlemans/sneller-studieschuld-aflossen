@@ -72,6 +72,20 @@
     <button type="button" class="stil" id="rente-reset" hidden>Weer automatisch invullen</button>
   </details>
 
+  <div class="veld">
+    <label for="inkomen">Je inkomen per jaar (optioneel)</label>
+    <div class="metteken"><span aria-hidden="true">€</span><input id="inkomen" inputmode="decimal" aria-describedby="inkomen-hulp inkomen-fout"></div>
+    <p class="hulp" id="inkomen-hulp">Bij een lager inkomen betaal je minder. Vul je bruto-inkomen in, samen met dat van je partner. DUO kijkt naar het inkomen van twee jaar geleden. Val je onder SF15-oud, laat dit dan leeg: daar gelden andere regels.</p>
+    <p class="fout" id="inkomen-fout" role="alert"></p>
+    <fieldset class="veld" id="blok-huishouden" hidden>
+      <legend>Je huishouden</legend>
+      <div class="segment">
+        <label><input type="radio" name="huishouden" value="alleen" checked><span>Alleen, zonder kinderen</span></label>
+        <label><input type="radio" name="huishouden" value="samen"><span>Met partner of kinderen</span></label>
+      </div>
+    </fieldset>
+  </div>
+
   <h2>Wat wil je uitrekenen?</h2>
   <fieldset class="veld">
     <legend class="weg">Situatie</legend>
@@ -129,7 +143,7 @@
 
   <div id="resultaat" hidden>
     <section>
-      <p class="hoofd" id="hoofd" aria-live="polite"></p>
+      <p class="hoofd" id="hoofd" aria-live="polite" tabindex="-1"></p>
       <p class="onder" id="onder"></p>
       <table class="kern"><thead><tr><td></td><th scope="col" id="kol-keuze">Met extra</th><th scope="col" id="kol-basis">Niets extra</th></tr></thead><tbody id="kern"></tbody></table>
       <p class="let" id="rentetip" hidden></p>
@@ -137,7 +151,7 @@
     </section>
 
     <section>
-      <h2 id="grafiek-kop">Zo daalt je schuld</h2>
+      <h2 id="grafiek-kop">Zo verloopt je schuld</h2>
       <div class="legenda" id="legenda"></div>
       <div class="grafiek" id="grafiek"></div>
       <details><summary>Cijfers per jaar</summary><div class="tabel" tabindex="0" role="region" aria-label="Cijfers per jaar"><table><thead id="jaarkop"></thead><tbody id="jaren-tabel"></tbody></table></div></details>
@@ -163,17 +177,20 @@
 </div>
 </main>
 
+<a class="balk" id="balk" href="#hoofd" hidden><span id="balk-tekst"></span><b>Bekijk&nbsp;<span aria-hidden="true">↓</span></b></a>
+
 <footer class="uitleg">
   <h2>Hoe we rekenen</h2>
   <ul>
     <li><b>Maandbedrag.</b> We rekenen met het wettelijke maandbedrag: het bedrag waarmee je schuld aan het eind van de looptijd precies weg is, met een wettelijk minimum. Bij elke nieuwe rente wordt het opnieuw berekend.</li>
     <li><b>Rente.</b> De rente staat steeds vijf jaar vast, voor het eerst vanaf 1 januari nadat je studiefinanciering of krediet stopt. Voor de jaren daarna gebruiken we de verwachte rente die je zelf kunt aanpassen.</li>
     <li><b>Extra aflossen.</b> Extra geld komt bovenop het bedrag dat je anders zou betalen, ook als DUO je maandbedrag later verlaagt. Voor extra aflossen betaal je geen boete.</li>
+    <li><b>Inkomen.</b> Vul je een inkomen in, dan betaal je per maand nooit meer dan 4% (SF35) of 12% (15 jaar) van je inkomen boven de vrijstelling van <span id="vrijstelling-jaar"></span>. We gaan ervan uit dat je inkomen, je huishouden en de vrijstelling gelijk blijven. Wat na de looptijd overblijft, wordt kwijtgescholden.</li>
     <li><b>Aflossen of sparen.</b> In beide gevallen geef je elke maand evenveel uit. Is je schuld eerder weg, dan zet je het vrijgekomen bedrag op je spaarrekening. Belasting over spaargeld in box 3 telt niet mee.</li>
     <li><b>Simulatie.</b> De toekomstige rente schommelt willekeurig rond je verwachte rente. Hoe sterk, is geschat uit de DUO-tarieven <span id="bereik"></span>. Het is geen voorspelling.</li>
-    <li><b>Niet meegerekend.</b> Een lager maandbedrag door je inkomen, aflosvrije maanden, achterstanden en toekomstige wetswijzigingen.</li>
+    <li><b>Niet meegerekend.</b> De eigen inkomensregels van SF15-oud, aflosvrije maanden, achterstanden en toekomstige wetswijzigingen.</li>
   </ul>
-  <p>De regels en tarieven komen van DUO: <a href="https://duo.nl/particulier/studieschuld-terugbetalen/terugbetalingsregels.jsp">terugbetalingsregels</a>, <a href="https://www.duo.nl/particulier/rente/rente-voor-terugbetalers.jsp">rente</a> en <a href="https://duo.nl/particulier/eerder-of-extra-aflossen/index.jsp">extra aflossen</a>. <span id="controle"></span></p>
+  <p>De regels en tarieven komen van DUO: <a href="https://duo.nl/particulier/studieschuld-terugbetalen/terugbetalingsregels.jsp">terugbetalingsregels</a>, <a href="https://duo.nl/particulier/studieschuld-terugbetalen/berekening-maandbedrag.jsp">maandbedrag en inkomen</a>, <a href="https://www.duo.nl/particulier/rente/rente-voor-terugbetalers.jsp">rente</a> en <a href="https://duo.nl/particulier/eerder-of-extra-aflossen/index.jsp">extra aflossen</a>. <span id="controle"></span></p>
   <p>Deze site is niet van DUO en geeft geen financieel advies. In Mijn DUO staan je eigen, geldende bedragen.</p>
 </footer>
 </body>

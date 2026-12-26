@@ -40,6 +40,21 @@ export const REGELINGEN = {
   lllk: { naam: 'Levenlanglerenkrediet', looptijd: 15, aanloop: 0, eersteMaand: 5, tarief: 'sf35', minimum: 545 / 12 },
 };
 
+/**
+ * Draagkracht: DUO vraagt nooit meer dan `deel` van het inkomen boven de vrijstelling, in euro's per jaar.
+ * alleen:  alleenstaand zonder kinderen.
+ * samen:   met partner, of alleenstaande ouder.
+ * drempel: onder dit bedrag per maand hoeft iemand niets te betalen.
+ * De vrijstellingen veranderen elk jaar in januari. SF15-oud heeft eigen schijven en staat hier niet in.
+ */
+export const DRAAGKRACHT_JAAR = 2026;
+const VRIJSTELLING_15 = { alleen: 22528.31, samen: 32183.3 };
+export const DRAAGKRACHT = {
+  sf35: { deel: 0.04, vrijstelling: { alleen: 26819.42, samen: 38351.77 }, drempel: 5 },
+  sf15: { deel: 0.12, vrijstelling: VRIJSTELLING_15, drempel: 0 },
+  lllk: { deel: 0.12, vrijstelling: VRIJSTELLING_15, drempel: 0 },
+};
+
 /** De rente staat steeds vijf jaar vast, gerekend vanaf 1 januari nadat de lening stopte. */
 export const RENTEVAST_JAREN = 5;
 /** Inflatiedoel van de Europese Centrale Bank, voor de optie 'elk jaar verhogen'. */
@@ -71,4 +86,4 @@ export function rentevastePeriode(regeling, startjaar, ditJaar) {
 }
 
 /** Regel onder de bronnen: wanneer en hoe de gegevens zijn gecontroleerd. */
-export const GECONTROLEERD = 'De rentes, looptijden en regels zijn in december 2026 op duo.nl gecontroleerd. Het wettelijke minimum per maand (ongeveer € 45 bij 15 jaar en € 5 bij 35 jaar) staat daar niet; dat speelt alleen bij kleine schulden.';
+export const GECONTROLEERD = 'De rentes, looptijden, vrijstellingen en regels zijn in december 2026 op duo.nl gecontroleerd. Het wettelijke minimum is ongeveer € 45 per maand bij 15 jaar en € 5 bij 35 jaar; dat speelt alleen bij kleine schulden.';

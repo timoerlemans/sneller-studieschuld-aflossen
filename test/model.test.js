@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  annuiteit, extraInMaand, extraVoorDoel, maakSituatie, maand, maandrente, renteverloop, schema, spaarvergelijking, startjaarVan, vergelijk,
+  annuiteit, draagkrachtVan, extraInMaand, extraVoorDoel, inkomenVoor, maakSituatie, maand, maandrente, renteverloop, schema, spaarvergelijking, startjaarVan, vergelijk,
 } from '../site/js/model.js';
 import { REGELINGEN, RENTE, RENTEVAST_JAREN, rentevastePeriode } from '../site/js/regels.js';
 import { kalibreer, simuleer } from '../site/js/simulatie.js';
@@ -173,4 +173,52 @@ test('simulatie zonder nieuwe rente heeft geen spreiding', () => {
   const s = maakSituatie({ schuld: 5000, regeling: 'sf15', nu, resterend: 24 });
   const a = simuleer(s, { rente: 2, vastTot: 2031, later: 2 }, { perMaand: 50 }, { aantal: 50 });
   assert.equal(a.bespaard[0], a.bespaard[4]);
+});
+
+test('draagkracht: percentage van het inkomen boven de vrijstelling', () => {
+  bijna(draagkrachtVan('sf35', 40000, 'alleen'), ((40000 - 26819.42) * 0.04) / 12, 1e-9);
+  bijna(draagkrachtVan('sf15', 40000, 'samen'), ((40000 - 32183.3) * 0.12) / 12, 1e-9);
+  assert.equal(draagkrachtVan('lllk', 40000, 'alleen'), draagkrachtVan('sf15', 40000, 'alleen'));
+  assert.equal(draagkrachtVan('sf15', 20000, 'alleen'), 0);
+  // SF35: onder € 5 per maand hoeft niemand te betalen.
+  assert.equal(draagkrachtVan('sf35', 28000, 'alleen'), 0);
+  bijna(draagkrachtVan('sf35', inkomenVoor('sf35', 100, 'samen'), 'samen'), 100, 1e-9);
+});
+
+test('ruim inkomen verandert niets', () => {
+  const invoer = { schuld: 30000, regeling: 'sf35', nu, resterend: 420 };
+  const a = maakSituatie(invoer);
+  const b = maakSituatie({ ...invoer, draagkracht: 5000 });
+  assert.deepEqual(vergelijk(a, vlak(a, 2), { perMaand: 25 }), vergelijk(b, vlak(b, 2), { perMaand: 25 }));
+});
+
+test('laag inkomen: de rest wordt kwijtgescholden en extra aflossen kan geld kosten', () => {
+  const s = maakSituatie({ schuld: 30000, regeling: 'sf35', nu, resterend: 420, draagkracht: 40 });
+  const p = vlak(s, 2.5);
+  const klein = vergelijk(s, p, { perMaand: 10 });
+  assert.equal(klein.basis.wettelijk[0], 40);
+  assert.ok(klein.basis.kwijt > 0 && klein.keuze.kwijt > 0);
+  // Zolang er iets wordt kwijtgescholden, is elke extra euro verloren.
+  bijna(klein.bespaard, -10 * 420);
+  for (const v of [klein, vergelijk(s, p, { perMaand: 500 }), vergelijk(s, p, { eenmalig: 30000 })]) {
+    bijna(som(v.basis.betaald), 30000 + v.basis.totaleRente - v.basis.kwijt, 0.05);
+  }
+  const alles = vergelijk(s, p, { eenmalig: 30000 });
+  assert.equal(alles.keuze.kwijt, 0);
+  bijna(alles.bespaard, 40 * 420 - 30000);
+});
+
+test('geen draagkracht: er wordt niets betaald en alles wordt kwijtgescholden', () => {
+  const s = maakSituatie({ schuld: 10000, regeling: 'sf15', nu, resterend: 180, draagkracht: 0 });
+  const b = schema(s, vlak(s, 2));
+  assert.equal(som(b.betaald), 0);
+  bijna(b.kwijt, 10000 * 1.02 ** 15);
+  assert.equal(b.klaar, 180);
+});
+
+test('sparen wint als inkomen en kwijtschelding aflossen zinloos maken', () => {
+  const s = maakSituatie({ schuld: 30000, regeling: 'sf35', nu, resterend: 420, draagkracht: 40 });
+  const v = spaarvergelijking(s, vlak(s, 2.5), { perMaand: 10 }, 0);
+  bijna(v.verschil, v.bespaard);
+  assert.ok(v.omslag < 0.005);
 });

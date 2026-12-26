@@ -1,7 +1,7 @@
 // Rekenkern. Geen DOM, geen klok: alles komt via argumenten binnen.
 // Maanden zijn gehele getallen: jaar * 12 + (maand - 1).
 
-import { REGELINGEN, RENTEVAST_JAREN, INFLATIE } from './regels.js';
+import { DRAAGKRACHT, REGELINGEN, RENTEVAST_JAREN, INFLATIE } from './regels.js';
 
 export const maand = (jaar, m = 1) => jaar * 12 + m - 1;
 export const jaarVan = (m) => Math.floor(m / 12);
@@ -17,14 +17,28 @@ export function annuiteit(schuld, rente, maanden) {
   return (schuld * rente) / (1 - Math.pow(1 + rente, -maanden));
 }
 
+/** Hoogste maandbedrag dat DUO bij een jaarinkomen vraagt. `huishouden` is 'alleen' of 'samen'. */
+export function draagkrachtVan(regeling, inkomen, huishouden) {
+  const { deel, vrijstelling, drempel } = DRAAGKRACHT[regeling];
+  const perMaand = (Math.max(0, inkomen - vrijstelling[huishouden]) * deel) / 12;
+  return perMaand < drempel ? 0 : perMaand;
+}
+
+/** Jaarinkomen vanaf waar iemand een maandbedrag volledig moet betalen. */
+export function inkomenVoor(regeling, perMaand, huishouden) {
+  const { deel, vrijstelling } = DRAAGKRACHT[regeling];
+  return vrijstelling[huishouden] + (perMaand * 12) / deel;
+}
+
 /**
  * Maakt een situatie. Geef `startjaar` (eerste jaar van de aflosfase)
  * of `resterend` (maanden tot het einde van de looptijd, vanaf `nu`).
+ * `draagkracht` is het hoogste maandbedrag dat DUO bij het inkomen vraagt; zonder inkomen geldt geen grens.
  */
-export function maakSituatie({ schuld, regeling, nu, startjaar, resterend }) {
+export function maakSituatie({ schuld, regeling, nu, startjaar, resterend, draagkracht = Infinity }) {
   const { looptijd, eersteMaand, minimum } = REGELINGEN[regeling];
   const eind = startjaar === undefined ? nu + resterend : maand(startjaar + looptijd);
-  return { schuld, regeling, nu, eind, aflosStart: eind - looptijd * 12 + eersteMaand - 1, minimum };
+  return { schuld, regeling, nu, eind, aflosStart: eind - looptijd * 12 + eersteMaand - 1, minimum, draagkracht };
 }
 
 /**
@@ -66,9 +80,11 @@ export function extraInMaand({ perMaand = 0, indexeer = false }, nu, m) {
  *
  * Zonder `verlagen` betaalt iemand het wettelijke bedrag uit `basis` door, dus het bedrag
  * dat zonder extra aflossen gold. Zo komt elk extra bedrag er echt bovenop.
+ *
+ * Wat aan het einde van de looptijd overblijft, scheldt DUO kwijt: `kwijt`.
  */
 export function schema(situatie, perioden, plan = {}, basis = null) {
-  const { nu, eind, aflosStart, minimum } = situatie;
+  const { nu, eind, aflosStart, minimum, draagkracht } = situatie;
   const n = eind - nu;
   const saldo = new Float64Array(n + 1);
   const renteTotaal = new Float64Array(n + 1);
@@ -101,7 +117,7 @@ export function schema(situatie, perioden, plan = {}, basis = null) {
       if (schuld === 0 && klaar < 0) klaar = i;
     }
 
-    if (opnieuw) wet = m < aflosStart || schuld === 0 ? 0 : Math.max(minimum, annuiteit(schuld, r, n - i));
+    if (opnieuw) wet = m < aflosStart || schuld === 0 ? 0 : Math.min(draagkracht, Math.max(minimum, annuiteit(schuld, r, n - i)));
     const verplicht = basis && !verlagen ? basis.wettelijk[i] : wet;
     wettelijk[i] = verplicht;
 
@@ -122,8 +138,14 @@ export function schema(situatie, perioden, plan = {}, basis = null) {
     renteTotaal[i + 1] = som;
   }
 
-  return { saldo, renteTotaal, betaald, wettelijk, extra, totaleRente: som, klaar: klaar < 0 ? n : klaar };
+  return { saldo, renteTotaal, betaald, wettelijk, extra, totaleRente: som, kwijt: schuld, klaar: klaar < 0 ? n : klaar };
 }
+
+/**
+ * Wat de keuze in totaal scheelt. Iemand betaalt de schuld plus de rente, min wat wordt kwijtgescholden.
+ * Zonder kwijtschelding is dit precies de bespaarde rente. Negatief: extra aflossen kost geld.
+ */
+export const voordeel = (basis, keuze) => basis.totaleRente - basis.kwijt - (keuze.totaleRente - keuze.kwijt);
 
 /** Rekent 'niets extra' en het gekozen plan door met hetzelfde renteverloop. */
 export function vergelijk(situatie, perioden, plan) {
@@ -132,7 +154,7 @@ export function vergelijk(situatie, perioden, plan) {
   return {
     basis,
     keuze,
-    bespaard: basis.totaleRente - keuze.totaleRente,
+    bespaard: voordeel(basis, keuze),
     maandenEerder: basis.klaar - keuze.klaar,
   };
 }

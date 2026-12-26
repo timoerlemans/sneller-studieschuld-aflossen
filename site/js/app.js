@@ -1,5 +1,5 @@
-import { INFLATIE, LAATSTE_JAAR, REGELINGEN, RENTE, RENTEVAST_JAREN, GECONTROLEERD, rentevastePeriode, renteIn } from './regels.js';
-import { extraInMaand, extraVoorDoel, jaarVan, maakSituatie, maand, renteverloop, schema, spaarvergelijking, startjaarVan, vergelijk } from './model.js';
+import { DRAAGKRACHT_JAAR, INFLATIE, LAATSTE_JAAR, REGELINGEN, RENTE, RENTEVAST_JAREN, GECONTROLEERD, rentevastePeriode, renteIn } from './regels.js';
+import { draagkrachtVan, extraInMaand, extraVoorDoel, inkomenVoor, jaarVan, maakSituatie, maand, renteverloop, schema, spaarvergelijking, startjaarVan, vergelijk } from './model.js';
 import { simuleer } from './simulatie.js';
 import { tekenGrafiek } from './grafiek.js';
 
@@ -80,6 +80,10 @@ function leesSituatie() {
   } else fout('schuld', '');
 
   const invoer = { schuld, regeling, nu: NU };
+  const inkomen = leesBedrag('inkomen', 1000000);
+  $('blok-huishouden').hidden = inkomen === null;
+  if (inkomen !== null) invoer.draagkracht = draagkrachtVan(regeling, inkomen, keuze('huishouden'));
+  else if ($('inkomen').value.trim()) goed = false;
   if (keuze('looptijd') === 'start') {
     fout('looptijd', '', 'jaren', 'maanden');
     invoer.startjaar = Number($('startjaar').value);
@@ -172,11 +176,14 @@ function reken() {
   const perioden = renteverloop(situatie, rente);
   const basis = schema(situatie, perioden);
   const bedrag = eersteBedrag(basis);
-  if (!zelfGekozen.has('permaand')) $('permaand').value = getal(rond5(bedrag / 4));
+  // Het maandbedrag zonder verlaging door inkomen. Voorstellen passen daarbij, ook als iemand nu niets hoeft te betalen.
+  const volBedrag = eersteBedrag(schema({ ...situatie, draagkracht: Infinity }, perioden));
+  if (!zelfGekozen.has('permaand')) $('permaand').value = getal(rond5(volBedrag / 4));
   if (!zelfGekozen.has('eenmalig')) $('eenmalig').value = soort === 'sparen' ? '' : getal(rondBedrag(situatie.schuld / 5));
+  const soortBedrag = bedrag < volBedrag ? 'maandbedrag bij jouw inkomen' : 'wettelijke maandbedrag';
   $('permaand-hulp').textContent = situatie.aflosStart > NU
-    ? `Bovenop je wettelijke maandbedrag. Dat is vanaf ${datum(situatie.aflosStart)} ongeveer ${euroCent(bedrag)}.`
-    : `Bovenop je wettelijke maandbedrag van ongeveer ${euroCent(bedrag)}.`;
+    ? `Bovenop je ${soortBedrag}. Dat is vanaf ${datum(situatie.aflosStart)} ongeveer ${euroCent(bedrag)}.`
+    : `Bovenop je ${soortBedrag} van ongeveer ${euroCent(bedrag)}.`;
 
   const plan = {};
   const spaarrente = soort === 'sparen' ? leesBedrag('spaarrente', 15) : 0;
@@ -188,7 +195,7 @@ function reken() {
   if (soort === 'sparen' && !(plan.perMaand || plan.eenmalig)) return toonLeeg('Vul een maandbedrag of een eenmalig bedrag in.');
   if (soort === 'doel') plan.perMaand = extraVoorDoel(situatie, perioden, maand(Number($('doeljaar').value) + 1) - NU);
 
-  stand = { soort, situatie, rente, perioden, plan, spaarrente, bedrag, ...vergelijk(situatie, perioden, plan) };
+  stand = { soort, situatie, rente, perioden, plan, spaarrente, bedrag, volBedrag, ...vergelijk(situatie, perioden, plan) };
   if (soort === 'sparen') stand.sparen = spaarvergelijking(situatie, perioden, plan, spaarrente);
 
   $('leeg').hidden = true;
@@ -199,10 +206,12 @@ function reken() {
   toonJaren();
   toonVarianten();
   toonSimulatie();
+  toonBalk();
 }
 
 function toonLeeg(tekst) {
   stand = null;
+  $('balk').hidden = true;
   $('resultaat').hidden = true;
   $('leeg').hidden = false;
   $('leeg-tekst').textContent = tekst;
@@ -242,14 +251,29 @@ function uitlegEenmalig(i) {
   if (k.klaar === plan.eenmaligIn) return 'Je schuld is dan in één keer weg.';
   if (!plan.verlagen) return 'Je blijft daarna hetzelfde maandbedrag betalen.';
   if (maandenEerder > 0) return `Je maandbedrag kan niet lager worden dan het wettelijke minimum van ${euroCent(situatie.minimum)}. Daardoor ben je toch eerder klaar.`;
+  if (stand.bedrag < stand.volBedrag && k.wettelijk[i] === basis.wettelijk[i]) return 'Je maandbedrag hangt af van je inkomen en gaat daardoor niet omlaag.';
   if (k.wettelijk[i] < basis.wettelijk[i]) return 'Je einddatum blijft gelijk en je maandbedrag gaat omlaag.';
   return 'Je betaalt al het wettelijke minimum, dus je maandbedrag gaat niet omlaag.';
 }
 
+/** Wordt er in een van beide gevallen iets kwijtgescholden? Dan telt het totaal dat je betaalt, niet alleen de rente. */
+const metKwijt = () => stand.basis.kwijt > 0 || stand.keuze.kwijt > 0;
+
+/** Zin over het voordeel, met het werkwoord voorop: 'bespaar je ...'. */
+function voordeelZin() {
+  const { bespaard, maandenEerder } = stand;
+  const eerder = `ben je **${duur(maandenEerder)}** eerder klaar`;
+  if (Math.abs(bespaard) < 0.5) return maandenEerder > 0 ? eerder : 'bespaar je **niets**';
+  const geld = bespaard < 0 ? `betaal je in totaal **${euro(-bespaard)} meer**`
+    : metKwijt() ? `betaal je in totaal **${euro(bespaard)} minder**` : `bespaar je **${euro(bespaard)}** aan rente`;
+  return maandenEerder > 0 ? `${geld}${bespaard < 0 ? ', maar' : ' en'} ${eerder}` : geld;
+}
+
+/** Bedrag voor in tabellen, waarin een nadeel als kosten staat. */
+const voordeelKort = (x) => (x <= -0.5 ? `kost ${euro(-x)}` : euro(x));
+
 function toonHoofd() {
-  const { soort, plan, basis, keuze: k, bespaard, maandenEerder, sparen, spaarrente } = stand;
-  const winst = `je bespaart **${euro(bespaard)}** aan rente`;
-  const eerder = maandenEerder > 0 ? ` en bent **${duur(maandenEerder)}** eerder klaar` : '';
+  const { soort, plan, basis, keuze: k, sparen, spaarrente } = stand;
   const nIndex = Math.max(soort === 'eenmalig' ? plan.eenmaligIn : 0, stand.situatie.aflosStart - NU);
   let hoofd;
   let onder;
@@ -260,27 +284,29 @@ function toonHoofd() {
       : v > 0 ? `Aflossen levert **${euro(v)}** meer op dan sparen`
         : `Sparen levert **${euro(-v)}** meer op dan aflossen`;
     onder = `Bij een spaarrente van ${procent(spaarrente)}, gemeten eind ${datum(stand.situatie.eind - 1)}. `
-      + (sparen.omslag < 0.005 ? 'Aflossen levert hier geen rentevoordeel op.' : `Sparen wint pas bij een spaarrente boven ${procent(sparen.omslag)}.`)
+      + (sparen.omslag < 0.005 ? 'Aflossen levert hier geen voordeel op.' : `Sparen wint pas bij een spaarrente boven ${procent(sparen.omslag)}.`)
       + ' Geld dat je aflost, kun je niet meer opnemen. Houd dus eerst een buffer.';
   } else if (soort === 'doel') {
     hoofd = plan.perMaand === 0
       ? `Je bent zonder extra aflossen al klaar in **${klaarTekst(basis.klaar)}**`
       : `Betaal **${euro(plan.perMaand)}** per maand extra om klaar te zijn in ${klaarTekst(k.klaar)}`;
-    onder = plan.perMaand === 0 ? 'Kies een eerder jaar om een maandbedrag te zien.' : `Je bespaart daarmee ${euro(bespaard)} aan rente en bent ${duur(maandenEerder)} eerder klaar.`;
+    onder = plan.perMaand === 0 ? 'Kies een eerder jaar om een maandbedrag te zien.' : `Daarmee ${voordeelZin().replaceAll('**', '')}.`;
   } else {
     const wat = soort === 'maand' ? `Met ${euro(plan.perMaand)} per maand extra ` : `Met ${euro(plan.eenmalig)} in één keer `;
-    hoofd = bespaard < 0.5 && !maandenEerder ? `${wat}bespaar je **niets**` : wat + (bespaard < 0.5 ? `ben je **${duur(maandenEerder)}** eerder klaar` : winst.replace('je bespaart', 'bespaar je') + eerder.replace(' en bent', ' en ben je'));
-    onder = soort === 'maand' ? 'Vergeleken met alleen je wettelijke maandbedrag betalen.' : uitlegEenmalig(nIndex);
+    hoofd = wat + voordeelZin();
+    onder = soort === 'maand' ? 'Vergeleken met alleen je verplichte maandbedrag betalen.' : uitlegEenmalig(nIndex);
   }
+  if (basis.kwijt > 0) onder += ` Zonder extra aflossen wordt aan het eind van de looptijd ${euro(basis.kwijt)} kwijtgescholden.`;
   zet($('hoofd'), hoofd);
   $('onder').textContent = onder;
+  $('balk-tekst').textContent = balkTekst();
 
   const maandBasis = basis.wettelijk[nIndex];
   const extra = extraInMaand(plan, NU, NU + nIndex);
   const maandKeuze = k.klaar <= nIndex ? 0 : k.wettelijk[nIndex] + extra;
   const vanaf = nIndex ? ` vanaf ${datumKort(NU + nIndex)}` : '';
   const rijen = [
-    ['Rente die je nog betaalt', euro(k.totaleRente), euro(basis.totaleRente)],
+    [metKwijt() ? 'Rente die erbij komt' : 'Rente die je nog betaalt', euro(k.totaleRente), euro(basis.totaleRente)],
     ['Schuldenvrij', klaarKort(k.klaar), klaarKort(basis.klaar)],
     [`Maandbedrag${vanaf}`, euro(maandKeuze), euro(maandBasis)],
   ];
@@ -292,19 +318,43 @@ function toonHoofd() {
     rijen[2] = [`Uitgave per maand${vanaf}`, uitgave, uitgave];
     rijen.push([`Spaargeld eind ${datumKort(stand.situatie.eind - 1)}`, euro(sparen.aflossen), euro(sparen.sparen)]);
   }
+  if (metKwijt()) {
+    const totaal = (s) => euro(stand.situatie.schuld + s.totaleRente - s.kwijt);
+    rijen.splice(1, 0, ['Kwijtgescholden', euro(k.kwijt), euro(basis.kwijt)], ['Totaal dat je nog betaalt', totaal(k), totaal(basis)]);
+  }
   $('kern').replaceChildren(...rijen.map((r) => rij(r)));
+}
+
+/** Korte uitkomst voor de vaste balk op smalle schermen. */
+function balkTekst() {
+  const { soort, plan, bespaard, sparen } = stand;
+  if (soort === 'sparen') return Math.abs(sparen.verschil) < 1 ? 'Aflossen en sparen: gelijk' : `${sparen.verschil > 0 ? 'Aflossen' : 'Sparen'} levert ${euro(Math.abs(sparen.verschil))} meer op`;
+  if (soort === 'doel') return plan.perMaand ? `Nodig: ${euro(plan.perMaand)} per maand extra` : 'Je hoeft niets extra te betalen';
+  if (bespaard <= -0.5) return `Je betaalt in totaal ${euro(-bespaard)} meer`;
+  return metKwijt() ? `Je betaalt in totaal ${euro(bespaard)} minder` : `Je bespaart ${euro(bespaard)} aan rente`;
+}
+
+/** De balk staat er alleen zolang de uitkomst nog onder de rand van het scherm ligt. */
+function toonBalk() {
+  $('balk').hidden = !stand || $('resultaat').getBoundingClientRect().top < window.innerHeight - 60;
 }
 
 /** Gaat er nog een nieuwe rente in voordat de schuld zonder extra aflossen weg is? */
 const krijgtNieuweRente = () => maand(stand.rente.vastTot + 1) < NU + stand.basis.klaar;
 
 function toonWaarschuwing() {
-  const { situatie, rente, bedrag } = stand;
+  const { situatie, rente, bedrag, volBedrag, basis } = stand;
   const later = situatie.aflosStart > NU;
-  zet($('draagkracht'), `**${later ? 'Ga je straks minder betalen' : 'Betaal je nu minder'} dan ${euro(bedrag)} per maand?** Dan klopt deze uitkomst niet. DUO verlaagt je maandbedrag als je inkomen laag is, en wat na de looptijd overblijft wordt kwijtgescholden. Extra aflossen kan dan minder opleveren, of zelfs niets.`
-    + (situatie.regeling === 'sf35' ? ' Dat speelt vooral bij SF35, omdat je daar naar verhouding weinig hoeft te betalen.' : ''));
+  if (situatie.draagkracht === Infinity) {
+    const grens = (huishouden) => euro(Math.ceil(inkomenVoor(situatie.regeling, volBedrag, huishouden) / 100) * 100);
+    zet($('draagkracht'), `**Is je inkomen lager dan ongeveer ${grens('alleen')} per jaar?** Dan ${later ? 'betaal je straks' : 'betaal je'} minder dan ${euro(volBedrag)} per maand en klopt deze uitkomst niet. Met een partner of kinderen ligt die grens op ${grens('samen')}. Vul je inkomen in om het mee te rekenen. Extra aflossen kan dan minder opleveren, of zelfs geld kosten.`);
+  } else if (bedrag < volBedrag) {
+    zet($('draagkracht'), `**Door je inkomen ${later ? 'betaal je straks' : 'betaal je'} ${bedrag ? `${euro(bedrag)} per maand in plaats van ${euro(volBedrag)}` : 'niets per maand'}.** We gaan ervan uit dat je inkomen gelijk blijft. Ga je meer verdienen, dan betaal je meer${basis.kwijt > 0 ? ' en wordt er minder kwijtgescholden. Extra aflossen kan dan gunstiger uitpakken' : ''}.`);
+  } else {
+    zet($('draagkracht'), `**Je inkomen verlaagt je maandbedrag nu niet.** We gaan ervan uit dat je inkomen gelijk blijft.${basis.kwijt > 0 ? ' Later betaal je door een nieuwe rente wel minder dan het wettelijke bedrag.' : ''}`);
+  }
 
-  const tip = krijgtNieuweRente() && (rente.rente === 0 ? rente.later > 0 : rente.later - rente.rente >= 0.5);
+  const tip = !stand.basis.kwijt && krijgtNieuweRente() && (rente.rente === 0 ? rente.later > 0 : rente.later - rente.rente >= 0.5);
   $('rentetip').hidden = !tip;
   if (tip) {
     zet($('rentetip'), rente.rente === 0
@@ -359,7 +409,7 @@ function toonJaren() {
 }
 
 function toonVarianten() {
-  const { soort, situatie, perioden, plan, bedrag, spaarrente, basis } = stand;
+  const { soort, situatie, perioden, plan, volBedrag, spaarrente, basis } = stand;
   let kop;
   let uitleg;
   let hoofd;
@@ -375,31 +425,31 @@ function toonVarianten() {
   if (soort === 'maand') {
     kop = 'Andere maandbedragen';
     uitleg = 'Bedragen die passen bij jouw maandbedrag. Klik er een aan om hem te kiezen.';
-    hoofd = ['Extra per maand', 'Bespaart', 'Klaar'];
-    rijen = uniek([0.1, 0.25, 0.5, 1, 2].map((f) => rond5(bedrag * f)), plan.perMaand).map((x) => {
+    hoofd = ['Extra per maand', metKwijt() ? 'Voordeel' : 'Bespaart', 'Klaar'];
+    rijen = uniek([0.1, 0.25, 0.5, 1, 2].map((f) => rond5(volBedrag * f)), plan.perMaand).map((x) => {
       const v = vergelijk(situatie, perioden, { ...plan, perMaand: x });
-      return [euro(x), kies('permaand', getal(x, x % 1 ? 2 : 0)), x === plan.perMaand, euro(v.bespaard), klaarKort(v.keuze.klaar)];
+      return [euro(x), kies('permaand', getal(x, x % 1 ? 2 : 0)), x === plan.perMaand, voordeelKort(v.bespaard), klaarKort(v.keuze.klaar)];
     });
   } else if (soort === 'eenmalig') {
     kop = 'Andere bedragen';
     uitleg = 'Van een tiende van je schuld tot alles in één keer. Klik er een aan om hem te kiezen.';
-    hoofd = ['Eenmalig', 'Bespaart', 'Klaar'];
+    hoofd = ['Eenmalig', metKwijt() ? 'Voordeel' : 'Bespaart', 'Klaar'];
     // De schuld op het gekozen moment: in de aanloopfase groeit die nog door de rente.
     const alles = Math.ceil(basis.saldo[plan.eenmaligIn]);
     rijen = uniek([...[0.1, 0.2, 0.35, 0.5].map((f) => rondBedrag(alles * f)).filter((x) => x < alles), alles], plan.eenmalig).map((x) => {
       const v = vergelijk(situatie, perioden, { ...plan, eenmalig: x });
-      return [euro(x), kies('eenmalig', getal(x, x % 1 ? 2 : 0)), x === plan.eenmalig, euro(v.bespaard), klaarKort(v.keuze.klaar)];
+      return [euro(x), kies('eenmalig', getal(x, x % 1 ? 2 : 0)), x === plan.eenmalig, voordeelKort(v.bespaard), klaarKort(v.keuze.klaar)];
     });
   } else if (soort === 'doel') {
     kop = 'Andere einddatums';
-    uitleg = 'Eerder klaar zijn kost meer per maand en bespaart meer rente.';
-    hoofd = ['Klaar eind', 'Extra per maand', 'Bespaart'];
+    uitleg = metKwijt() ? 'Eerder klaar zijn kost meer per maand. Het voordeel is wat je in totaal minder betaalt.' : 'Eerder klaar zijn kost meer per maand en bespaart meer rente.';
+    hoofd = ['Klaar eind', 'Extra per maand', metKwijt() ? 'Voordeel' : 'Bespaart'];
     const jaren = Array.from($('doeljaar').options, (o) => Number(o.value));
     const stap = Math.max(1, Math.ceil(jaren.length / 7));
     const huidig = Number($('doeljaar').value);
     rijen = uniek(jaren.filter((_, i) => i % stap === 0), huidig).map((j) => {
       const perMaand = extraVoorDoel(situatie, perioden, maand(j + 1) - NU);
-      return [String(j), kies('doeljaar', j), j === huidig, euro(perMaand), euro(vergelijk(situatie, perioden, { perMaand }).bespaard)];
+      return [String(j), kies('doeljaar', j), j === huidig, euro(perMaand), voordeelKort(vergelijk(situatie, perioden, { perMaand }).bespaard)];
     });
   } else {
     kop = 'Andere spaarrentes';
@@ -441,7 +491,12 @@ function toonSimulatie() {
     const uit = simuleer(situatie, rente, plan);
     const [laag, , , , hoog] = uit.bespaard;
     const wie = soort === 'sparen' ? 'Aflossen bespaart' : 'Je bespaart';
-    $('sim-tekst').textContent = `Vanaf januari ${rente.vastTot + 1} krijg je een nieuwe rente. ${wie} in 9 van de 10 simulaties tussen ${euro(laag)} en ${euro(hoog)} aan rente, en je bent dan klaar ${uit.klaar[0] === uit.klaar[4] ? `in ${klaarTekst(uit.klaar[0])}` : `tussen ${klaarTekst(uit.klaar[0])} en ${klaarTekst(uit.klaar[4])}`}.`;
+    const zin = Number.isFinite(situatie.draagkracht)
+      ? hoog - laag < 1
+        ? `Extra aflossen ${laag < 0 ? 'kost' : 'scheelt'} je in 9 van de 10 simulaties ${euro(Math.abs(laag))}`
+        : `In 9 van de 10 simulaties ligt je voordeel tussen ${euro(laag)} en ${euro(hoog)}${laag < 0 ? ' (een minbedrag betekent dat extra aflossen geld kost)' : ''}`
+      : `${wie} in 9 van de 10 simulaties tussen ${euro(laag)} en ${euro(hoog)} aan rente`;
+    $('sim-tekst').textContent = `Vanaf januari ${rente.vastTot + 1} krijg je een nieuwe rente. ${zin}, en je bent dan klaar ${uit.klaar[0] === uit.klaar[4] ? `in ${klaarTekst(uit.klaar[0])}` : `tussen ${klaarTekst(uit.klaar[0])} en ${klaarTekst(uit.klaar[4])}`}.`;
     const [a, b] = namen();
     const reeks = (soortReeks, q) => ({
       soort: soortReeks,
@@ -453,9 +508,9 @@ function toonSimulatie() {
       reeksen: [reeks('basis', uit.basis), reeks('keuze', uit.keuze)],
       nu: NU,
       as: getal,
-      label: 'Betaalde rente tot en met elke maand, met bandbreedte. Gebruik de pijltjestoetsen om af te lezen.',
+      label: 'Rente tot en met elke maand, met bandbreedte. Gebruik de pijltjestoetsen om af te lezen.',
       start: situatie.eind - NU,
-      lees: (i) => legenda($('sim-legenda'), [['keuze', a, bereik(uit.keuze[i])], ['basis', b, bereik(uit.basis[i])]], `Betaalde rente, ${moment(i).toLowerCase()}`),
+      lees: (i) => legenda($('sim-legenda'), [['keuze', a, bereik(uit.keuze[i])], ['basis', b, bereik(uit.basis[i])]], `Rente tot dan, ${moment(i).toLowerCase()}`),
     });
   }, 120);
 }
@@ -465,6 +520,7 @@ const jarenlijst = Object.keys(RENTE);
 $('bereik').textContent = `van ${jarenlijst[0]} tot en met ${jarenlijst.at(-1)}`;
 $('controle').textContent = GECONTROLEERD;
 document.querySelector('#indexeer + span').firstChild.textContent = `Elk jaar ${INFLATIE}% verhogen`;
+$('vrijstelling-jaar').textContent = DRAAGKRACHT_JAAR;
 vulStartjaren();
 
 $('invoer').addEventListener('submit', (e) => e.preventDefault());
@@ -486,6 +542,8 @@ $('rente-reset').addEventListener('click', () => {
   reken();
 });
 $('onzeker').addEventListener('toggle', toonSimulatie);
+addEventListener('scroll', toonBalk, { passive: true });
+addEventListener('resize', toonBalk);
 new ResizeObserver(() => {
   if (!stand) return;
   toonGrafiek();
