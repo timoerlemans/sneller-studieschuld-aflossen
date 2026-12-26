@@ -1,4 +1,4 @@
-# studieschuldaflosser
+# Sneller studieschuld aflossen
 
 Statische website waarop je uitrekent wat extra aflossen op je studieschuld bij DUO oplevert. Je vult je schuld, aflosregeling en looptijd in en kiest een situatie:
 
@@ -8,6 +8,8 @@ Statische website waarop je uitrekent wat extra aflossen op je studieschuld bij 
 - aflossen vergelijken met sparen.
 
 Er is geen backend. De site bewaart en verstuurt niets.
+
+Deze site is niet van DUO en geeft geen financieel advies.
 
 ## Lokaal draaien
 
@@ -35,4 +37,8 @@ DUO maakt in het najaar de rente voor het volgende jaar bekend. Voeg die toe aan
 
 ## Publiceren
 
-`.github/workflows/pages.yml` test en publiceert de site bij elke push naar `main`. Zet daarvoor eenmalig in GitHub onder Settings → Pages de bron op "GitHub Actions". Voor een privérepository is een betaald GitHub-abonnement nodig.
+`.github/workflows/pages.yml` test en publiceert de site bij elke push naar `main`. Zet daarvoor eenmalig in GitHub onder Settings → Pages de bron op "GitHub Actions".
+
+## Licentie
+
+[MIT](LICENSE)

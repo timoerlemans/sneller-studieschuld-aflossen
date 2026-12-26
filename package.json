@@ -1,7 +1,8 @@
 {
-  "name": "studieschuldaflosser",
+  "name": "sneller-studieschuld-aflossen",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Statische rekensite: wat levert extra aflossen op je studieschuld op?",
   "type": "module",
   "engines": { "node": ">=22" },

@@ -1,0 +1,15 @@
+# Afhankelijkheden en testuitvoer
+node_modules/
+coverage/
+*.log
+
+# Lokale instellingen en geheimen
+.env
+.env.*
+.claude/settings.local.json
+
+# Editors en besturingssystemen
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
