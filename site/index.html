@@ -83,6 +83,10 @@
         <label><input type="radio" name="huishouden" value="alleen" checked><span>Alleen, zonder kinderen</span></label>
         <label><input type="radio" name="huishouden" value="samen"><span>Met partner of kinderen</span></label>
       </div>
+      <label for="groei">Je inkomen groeit per jaar met</label>
+      <div class="metteken na"><input id="groei" inputmode="decimal" aria-describedby="groei-hulp groei-fout"><span aria-hidden="true">%</span></div>
+      <p class="hulp" id="groei-hulp"></p>
+      <p class="fout" id="groei-fout" role="alert"></p>
     </fieldset>
   </div>
 
@@ -185,7 +189,7 @@
     <li><b>Maandbedrag.</b> We rekenen met het wettelijke maandbedrag: het bedrag waarmee je schuld aan het eind van de looptijd precies weg is, met een wettelijk minimum. Bij elke nieuwe rente wordt het opnieuw berekend.</li>
     <li><b>Rente.</b> De rente staat steeds vijf jaar vast, voor het eerst vanaf 1 januari nadat je studiefinanciering of krediet stopt. Voor de jaren daarna gebruiken we de verwachte rente die je zelf kunt aanpassen.</li>
     <li><b>Extra aflossen.</b> Extra geld komt bovenop het bedrag dat je anders zou betalen, ook als DUO je maandbedrag later verlaagt. Voor extra aflossen betaal je geen boete.</li>
-    <li><b>Inkomen.</b> Vul je een inkomen in, dan betaal je per maand nooit meer dan 4% (SF35) of 12% (15 jaar) van je inkomen boven de vrijstelling van <span id="vrijstelling-jaar"></span>. We gaan ervan uit dat je inkomen, je huishouden en de vrijstelling gelijk blijven. Wat na de looptijd overblijft, wordt kwijtgescholden.</li>
+    <li><b>Inkomen.</b> Vul je een inkomen in, dan betaal je per maand nooit meer dan 4% (SF35) of 12% (15 jaar) van je inkomen boven de vrijstelling van <span id="vrijstelling-jaar"></span>. Je inkomen groeit elk jaar met het percentage dat je invult, de vrijstelling met <span id="vrijstelling-groei"></span>. We gaan ervan uit dat je huishouden gelijk blijft. Wat na de looptijd overblijft, wordt kwijtgescholden.</li>
     <li><b>Aflossen of sparen.</b> In beide gevallen geef je elke maand evenveel uit. Is je schuld eerder weg, dan zet je het vrijgekomen bedrag op je spaarrekening. Belasting over spaargeld in box 3 telt niet mee.</li>
     <li><b>Simulatie.</b> De toekomstige rente schommelt willekeurig rond je verwachte rente. Hoe sterk, is geschat uit de DUO-tarieven <span id="bereik"></span>. Het is geen voorspelling.</li>
     <li><b>Niet meegerekend.</b> De eigen inkomensregels van SF15-oud, aflosvrije maanden, achterstanden en toekomstige wetswijzigingen.</li>

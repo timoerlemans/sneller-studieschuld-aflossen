@@ -57,7 +57,7 @@ export const DRAAGKRACHT = {
 
 /** De rente staat steeds vijf jaar vast, gerekend vanaf 1 januari nadat de lening stopte. */
 export const RENTEVAST_JAREN = 5;
-/** Inflatiedoel van de Europese Centrale Bank, voor de optie 'elk jaar verhogen'. */
+/** Inflatiedoel van de Europese Centrale Bank, voor de optie 'elk jaar verhogen', de vrijstelling en de voorgestelde inkomensgroei. */
 export const INFLATIE = 2;
 
 const EERSTE_JAAR = Math.min(...Object.keys(RENTE).map(Number));

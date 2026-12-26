@@ -81,8 +81,13 @@ function leesSituatie() {
 
   const invoer = { schuld, regeling, nu: NU };
   const inkomen = leesBedrag('inkomen', 1000000);
+  const groei = leesBedrag('groei', 10, true);
   $('blok-huishouden').hidden = inkomen === null;
-  if (inkomen !== null) invoer.draagkracht = draagkrachtVan(regeling, inkomen, keuze('huishouden'));
+  if (inkomen !== null && groei !== null) {
+    const huishouden = keuze('huishouden');
+    invoer.draagkracht = (jaar) => draagkrachtVan(regeling, inkomen, huishouden, groei, jaar - DIT_JAAR);
+    invoer.groei = groei;
+  } else if (inkomen !== null) goed = false;
   else if ($('inkomen').value.trim()) goed = false;
   if (keuze('looptijd') === 'start') {
     fout('looptijd', '', 'jaren', 'maanden');
@@ -98,7 +103,7 @@ function leesSituatie() {
     if (leeg || !klopt) return { situatie: null, goed: false, watMist: leeg && goed ? 'Vul nog in hoelang je looptijd nog duurt.' : null };
     invoer.resterend = totaal;
   }
-  return { situatie: maakSituatie(invoer), goed };
+  return { situatie: { ...maakSituatie(invoer), groei: invoer.groei }, goed };
 }
 
 function vulRente(situatie) {
@@ -177,7 +182,7 @@ function reken() {
   const basis = schema(situatie, perioden);
   const bedrag = eersteBedrag(basis);
   // Het maandbedrag zonder verlaging door inkomen. Voorstellen passen daarbij, ook als iemand nu niets hoeft te betalen.
-  const volBedrag = eersteBedrag(schema({ ...situatie, draagkracht: Infinity }, perioden));
+  const volBedrag = eersteBedrag(schema({ ...situatie, draagkracht: null }, perioden));
   if (!zelfGekozen.has('permaand')) $('permaand').value = getal(rond5(volBedrag / 4));
   if (!zelfGekozen.has('eenmalig')) $('eenmalig').value = soort === 'sparen' ? '' : getal(rondBedrag(situatie.schuld / 5));
   const soortBedrag = bedrag < volBedrag ? 'maandbedrag bij jouw inkomen' : 'wettelijke maandbedrag';
@@ -249,7 +254,7 @@ function uitlegEenmalig(i) {
   if (!plan.eenmalig) return 'Vul een bedrag in om te zien wat het oplevert.';
   if (basis.klaar <= plan.eenmaligIn) return 'Je schuld is op dat moment al weg.';
   if (k.klaar === plan.eenmaligIn) return 'Je schuld is dan in één keer weg.';
-  if (!plan.verlagen) return 'Je blijft daarna hetzelfde maandbedrag betalen.';
+  if (!plan.verlagen) return stand.bedrag < stand.volBedrag ? 'Je blijft daarna betalen wat DUO bij je inkomen vraagt.' : 'Je blijft daarna hetzelfde maandbedrag betalen.';
   if (maandenEerder > 0) return `Je maandbedrag kan niet lager worden dan het wettelijke minimum van ${euroCent(situatie.minimum)}. Daardoor ben je toch eerder klaar.`;
   if (stand.bedrag < stand.volBedrag && k.wettelijk[i] === basis.wettelijk[i]) return 'Je maandbedrag hangt af van je inkomen en gaat daardoor niet omlaag.';
   if (k.wettelijk[i] < basis.wettelijk[i]) return 'Je einddatum blijft gelijk en je maandbedrag gaat omlaag.';
@@ -345,13 +350,13 @@ const krijgtNieuweRente = () => maand(stand.rente.vastTot + 1) < NU + stand.basi
 function toonWaarschuwing() {
   const { situatie, rente, bedrag, volBedrag, basis } = stand;
   const later = situatie.aflosStart > NU;
-  if (situatie.draagkracht === Infinity) {
+  if (situatie.draagkracht === null) {
     const grens = (huishouden) => euro(Math.ceil(inkomenVoor(situatie.regeling, volBedrag, huishouden) / 100) * 100);
     zet($('draagkracht'), `**Is je inkomen lager dan ongeveer ${grens('alleen')} per jaar?** Dan ${later ? 'betaal je straks' : 'betaal je'} minder dan ${euro(volBedrag)} per maand en klopt deze uitkomst niet. Met een partner of kinderen ligt die grens op ${grens('samen')}. Vul je inkomen in om het mee te rekenen. Extra aflossen kan dan minder opleveren, of zelfs geld kosten.`);
   } else if (bedrag < volBedrag) {
-    zet($('draagkracht'), `**Door je inkomen ${later ? 'betaal je straks' : 'betaal je'} ${bedrag ? `${euro(bedrag)} per maand in plaats van ${euro(volBedrag)}` : 'niets per maand'}.** We gaan ervan uit dat je inkomen gelijk blijft. Ga je meer verdienen, dan betaal je meer${basis.kwijt > 0 ? ' en wordt er minder kwijtgescholden. Extra aflossen kan dan gunstiger uitpakken' : ''}.`);
+    zet($('draagkracht'), `**Door je inkomen ${later ? 'betaal je straks eerst' : 'betaal je nu'} ${bedrag ? `${euro(bedrag)} per maand in plaats van ${euro(volBedrag)}` : 'niets per maand'}.** We rekenen met een inkomen dat elk jaar ${getal(situatie.groei, situatie.groei % 1 ? 2 : 0)}% groeit. Ga je meer verdienen, dan betaal je meer${basis.kwijt > 0 ? ' en wordt er minder kwijtgescholden. Extra aflossen kan dan gunstiger uitpakken' : ''}.`);
   } else {
-    zet($('draagkracht'), `**Je inkomen verlaagt je maandbedrag nu niet.** We gaan ervan uit dat je inkomen gelijk blijft.${basis.kwijt > 0 ? ' Later betaal je door een nieuwe rente wel minder dan het wettelijke bedrag.' : ''}`);
+    zet($('draagkracht'), `**Je inkomen verlaagt je maandbedrag nu niet.** We rekenen met een inkomen dat elk jaar ${getal(situatie.groei, situatie.groei % 1 ? 2 : 0)}% groeit.${basis.kwijt > 0 ? ' Later betaal je wel minder dan het wettelijke bedrag.' : ''}`);
   }
 
   const tip = !stand.basis.kwijt && krijgtNieuweRente() && (rente.rente === 0 ? rente.later > 0 : rente.later - rente.rente >= 0.5);
@@ -491,7 +496,7 @@ function toonSimulatie() {
     const uit = simuleer(situatie, rente, plan);
     const [laag, , , , hoog] = uit.bespaard;
     const wie = soort === 'sparen' ? 'Aflossen bespaart' : 'Je bespaart';
-    const zin = Number.isFinite(situatie.draagkracht)
+    const zin = situatie.draagkracht !== null
       ? hoog - laag < 1
         ? `Extra aflossen ${laag < 0 ? 'kost' : 'scheelt'} je in 9 van de 10 simulaties ${euro(Math.abs(laag))}`
         : `In 9 van de 10 simulaties ligt je voordeel tussen ${euro(laag)} en ${euro(hoog)}${laag < 0 ? ' (een minbedrag betekent dat extra aflossen geld kost)' : ''}`
@@ -521,6 +526,9 @@ $('bereik').textContent = `van ${jarenlijst[0]} tot en met ${jarenlijst.at(-1)}`
 $('controle').textContent = GECONTROLEERD;
 document.querySelector('#indexeer + span').firstChild.textContent = `Elk jaar ${INFLATIE}% verhogen`;
 $('vrijstelling-jaar').textContent = DRAAGKRACHT_JAAR;
+$('vrijstelling-groei').textContent = `${INFLATIE}%`;
+$('groei').value = INFLATIE;
+$('groei-hulp').textContent = `Met ${INFLATIE}% houdt je inkomen de inflatie bij. Sta je aan het begin van je loopbaan, dan groeit het waarschijnlijk sneller.`;
 vulStartjaren();
 
 $('invoer').addEventListener('submit', (e) => e.preventDefault());

@@ -222,3 +222,20 @@ test('sparen wint als inkomen en kwijtschelding aflossen zinloos maken', () => {
   bijna(v.verschil, v.bespaard);
   assert.ok(v.omslag < 0.005);
 });
+
+test('inkomensgroei: de draagkracht stijgt elk jaar in januari', () => {
+  const beginjaar = 2030;
+  const draagkracht = (groei) => (jaar) => draagkrachtVan('sf35', 40000, 'alleen', groei, jaar - beginjaar);
+  const maak = (groei) => maakSituatie({ schuld: 30000, regeling: 'sf35', nu, resterend: 420, draagkracht: draagkracht(groei) });
+  // Groeit het inkomen even hard als de vrijstelling, dan stijgt de draagkracht net zo hard.
+  bijna(draagkracht(2)(2040), draagkracht(2)(2030) * 1.02 ** 10, 1e-9);
+  const s = maak(2);
+  const b = schema(s, vlak(s, 2.5));
+  assert.equal(b.wettelijk[11], b.wettelijk[0]);
+  bijna(b.wettelijk[12], b.wettelijk[0] * 1.02, 1e-9);
+  // Meer groei betekent minder kwijtschelding, en nooit meer betalen dan het wettelijke bedrag.
+  const kwijt = [0, 2, 4, 6].map((g) => schema(maak(g), vlak(maak(g), 2.5)).kwijt);
+  for (let i = 1; i < kwijt.length; i++) assert.ok(kwijt[i] <= kwijt[i - 1]);
+  assert.ok(kwijt[3] < kwijt[0]);
+  bijna(som(b.betaald), 30000 + b.totaleRente - b.kwijt, 0.05);
+});

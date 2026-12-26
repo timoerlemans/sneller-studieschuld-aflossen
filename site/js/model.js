@@ -17,10 +17,13 @@ export function annuiteit(schuld, rente, maanden) {
   return (schuld * rente) / (1 - Math.pow(1 + rente, -maanden));
 }
 
-/** Hoogste maandbedrag dat DUO bij een jaarinkomen vraagt. `huishouden` is 'alleen' of 'samen'. */
-export function draagkrachtVan(regeling, inkomen, huishouden) {
+/**
+ * Hoogste maandbedrag dat DUO bij een jaarinkomen vraagt. `huishouden` is 'alleen' of 'samen'.
+ * Na `jaren` jaar is het inkomen `groei` procent per jaar gestegen en de vrijstelling met de inflatie.
+ */
+export function draagkrachtVan(regeling, inkomen, huishouden, groei = 0, jaren = 0) {
   const { deel, vrijstelling, drempel } = DRAAGKRACHT[regeling];
-  const perMaand = (Math.max(0, inkomen - vrijstelling[huishouden]) * deel) / 12;
+  const perMaand = (Math.max(0, inkomen * (1 + groei / 100) ** jaren - vrijstelling[huishouden] * (1 + INFLATIE / 100) ** jaren) * deel) / 12;
   return perMaand < drempel ? 0 : perMaand;
 }
 
@@ -33,9 +36,10 @@ export function inkomenVoor(regeling, perMaand, huishouden) {
 /**
  * Maakt een situatie. Geef `startjaar` (eerste jaar van de aflosfase)
  * of `resterend` (maanden tot het einde van de looptijd, vanaf `nu`).
- * `draagkracht` is het hoogste maandbedrag dat DUO bij het inkomen vraagt; zonder inkomen geldt geen grens.
+ * `draagkracht` is het hoogste maandbedrag dat DUO bij het inkomen vraagt: een bedrag, of een functie
+ * die per kalenderjaar een bedrag geeft. Zonder inkomen is het null en geldt er geen grens.
  */
-export function maakSituatie({ schuld, regeling, nu, startjaar, resterend, draagkracht = Infinity }) {
+export function maakSituatie({ schuld, regeling, nu, startjaar, resterend, draagkracht = null }) {
   const { looptijd, eersteMaand, minimum } = REGELINGEN[regeling];
   const eind = startjaar === undefined ? nu + resterend : maand(startjaar + looptijd);
   return { schuld, regeling, nu, eind, aflosStart: eind - looptijd * 12 + eersteMaand - 1, minimum, draagkracht };
@@ -96,6 +100,7 @@ export function schema(situatie, perioden, plan = {}, basis = null) {
   let schuld = situatie.schuld;
   let r = 0;
   let wet = 0;
+  let grens = Infinity;
   let som = 0;
   let p = 0;
   let klaar = -1;
@@ -117,8 +122,9 @@ export function schema(situatie, perioden, plan = {}, basis = null) {
       if (schuld === 0 && klaar < 0) klaar = i;
     }
 
-    if (opnieuw) wet = m < aflosStart || schuld === 0 ? 0 : Math.min(draagkracht, Math.max(minimum, annuiteit(schuld, r, n - i)));
-    const verplicht = basis && !verlagen ? basis.wettelijk[i] : wet;
+    if (opnieuw) wet = m < aflosStart || schuld === 0 ? 0 : Math.max(minimum, annuiteit(schuld, r, n - i));
+    if (draagkracht !== null && (i === 0 || m % 12 === 0)) grens = typeof draagkracht === 'function' ? draagkracht(jaarVan(m)) : draagkracht;
+    const verplicht = basis && !verlagen ? basis.wettelijk[i] : Math.min(grens, wet);
     wettelijk[i] = verplicht;
 
     let bovenop = extraInMaand(plan, nu, m);
