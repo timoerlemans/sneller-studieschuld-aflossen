@@ -16,6 +16,8 @@
   <p>Vul je schuld in en vergelijk. Alles wordt in je browser berekend; je gegevens worden nergens naartoe gestuurd of bewaard.</p>
 </header>
 
+<p class="let oud" id="verouderd" role="status" hidden></p>
+
 <main class="indeling">
 <form id="invoer" class="invoer" novalidate autocomplete="off">
   <h2>Jouw studieschuld</h2>
@@ -31,7 +33,8 @@
     <legend>Aflosregeling</legend>
     <div class="keuzes">
       <label><input type="radio" name="regeling" value="sf35" checked><span><b>SF35</b><small>35 jaar. Als je voor het eerst studiefinanciering kreeg voor hbo of universiteit vanaf studiejaar 2015-2016, of voor mbo vanaf 2023-2024.</small></span></label>
-      <label><input type="radio" name="regeling" value="sf15"><span><b>SF15</b><small>15 jaar. Meestal als je eerder begon. Kies dit ook voor SF15-oud.</small></span></label>
+      <label><input type="radio" name="regeling" value="sf15"><span><b>SF15</b><small>15 jaar. Meestal als je eerder begon.</small></span></label>
+      <label><input type="radio" name="regeling" value="sf15oud"><span><b>SF15-oud</b><small>15 jaar, met oudere inkomensregels. Kies dit alleen als het zo in Mijn DUO staat.</small></span></label>
       <label><input type="radio" name="regeling" value="lllk"><span><b>Levenlanglerenkrediet</b><small>15 jaar. Een aparte lening voor collegegeld.</small></span></label>
     </div>
     <p class="hulp">Weet je het niet zeker? In Mijn DUO staat welke regeling voor jou geldt. Heb je meer schulden, reken ze dan apart door. DUO boekt een extra aflossing op de schuld met de hoogste rente.</p>
@@ -72,10 +75,18 @@
     <button type="button" class="stil" id="rente-reset" hidden>Weer automatisch invullen</button>
   </details>
 
-  <div class="veld">
-    <label for="inkomen">Je inkomen per jaar (optioneel)</label>
+  <fieldset class="veld" id="blok-inkomen">
+    <legend>Je inkomen</legend>
+    <p class="hulp">Hiervan hangt af hoeveel je per maand moet betalen, en of extra aflossen wel iets oplevert.</p>
+    <div class="segment">
+      <label><input type="radio" name="inkomenbekend" value="ja" checked><span>Ik vul het in</span></label>
+      <label><input type="radio" name="inkomenbekend" value="nee"><span>Weet ik niet</span></label>
+    </div>
+    <div id="blok-bedrag">
+    <label for="inkomen">Bruto-inkomen per jaar</label>
     <div class="metteken"><span aria-hidden="true">€</span><input id="inkomen" inputmode="decimal" aria-describedby="inkomen-hulp inkomen-fout"></div>
-    <p class="hulp" id="inkomen-hulp">Bij een lager inkomen betaal je minder. Vul je bruto-inkomen in, samen met dat van je partner. DUO kijkt naar het inkomen van twee jaar geleden. Val je onder SF15-oud, laat dit dan leeg: daar gelden andere regels.</p>
+    <p class="hulp" id="inkomen-hulp">Tel het inkomen van je partner mee. DUO kijkt naar het inkomen van twee jaar geleden.</p>
+    <p class="hulp" id="vrijstelling-let" hidden></p>
     <p class="fout" id="inkomen-fout" role="alert"></p>
     <fieldset class="veld" id="blok-huishouden" hidden>
       <legend>Je huishouden</legend>
@@ -88,7 +99,8 @@
       <p class="hulp" id="groei-hulp"></p>
       <p class="fout" id="groei-fout" role="alert"></p>
     </fieldset>
-  </div>
+    </div>
+  </fieldset>
 
   <h2>Wat wil je uitrekenen?</h2>
   <fieldset class="veld">
@@ -147,6 +159,7 @@
 
   <div id="resultaat" hidden>
     <section>
+      <p class="let voorbehoud" id="voorbehoud" aria-live="polite" hidden></p>
       <p class="hoofd" id="hoofd" aria-live="polite" tabindex="-1"></p>
       <p class="onder" id="onder"></p>
       <table class="kern"><thead><tr><td></td><th scope="col" id="kol-keuze">Met extra</th><th scope="col" id="kol-basis">Niets extra</th></tr></thead><tbody id="kern"></tbody></table>
@@ -195,6 +208,9 @@
     <li><b>Niet meegerekend.</b> De eigen inkomensregels van SF15-oud, aflosvrije maanden, achterstanden en toekomstige wetswijzigingen.</li>
   </ul>
   <p>De regels en tarieven komen van DUO: <a href="https://duo.nl/particulier/studieschuld-terugbetalen/terugbetalingsregels.jsp">terugbetalingsregels</a>, <a href="https://duo.nl/particulier/studieschuld-terugbetalen/berekening-maandbedrag.jsp">maandbedrag en inkomen</a>, <a href="https://www.duo.nl/particulier/rente/rente-voor-terugbetalers.jsp">rente</a> en <a href="https://duo.nl/particulier/eerder-of-extra-aflossen/index.jsp">extra aflossen</a>. <span id="controle"></span></p>
+  <h2>Privacy en contact</h2>
+  <p>Wat je invult, blijft in je browser. We sturen het nergens heen, bewaren het niet en gebruiken geen cookies of statistieken. De site staat bij GitHub Pages. GitHub verwerkt bij elk bezoek technische gegevens, zoals je IP-adres; lees daarover de <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacyverklaring van GitHub</a> (Engels).</p>
+  <p>Klopt er iets niet of heb je een vraag? <a href="https://github.com/timoerlemans/sneller-studieschuld-aflossen/issues">Meld het op GitHub</a>. Daar heb je een account voor nodig. Je melding is openbaar, dus zet er geen persoonlijke gegevens in.</p>
   <p>Deze site is niet van DUO en geeft geen financieel advies. In Mijn DUO staan je eigen, geldende bedragen.</p>
 </footer>
 </body>

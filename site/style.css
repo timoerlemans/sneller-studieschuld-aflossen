@@ -66,6 +66,7 @@ input[type=radio], input[type=checkbox] { accent-color: #000; width: 1.2rem; hei
 .vink { min-height: 2.75rem; padding-block: .3rem; font-weight: 600; }
 .segment, .situaties { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
 .segment { margin-bottom: .75rem; }
+.hulp + .segment { margin-top: .75rem; }
 .segment label, .situaties label { position: relative; display: grid; cursor: pointer; }
 .segment input, .situaties input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .segment span, .situaties span { display: grid; place-items: center; text-align: center; min-height: 2.75rem; padding: .4rem .6rem; background: #fff; border: 1px solid var(--rand); border-radius: .25rem; line-height: 1.25; font-size: .95rem; }
@@ -85,7 +86,12 @@ thead th { font-size: .875rem; }
 .tabel { overflow-x: auto; }
 .kern { margin-top: 1.25rem; }
 .kern td:nth-child(2) { font-weight: 700; }
+/* Smal scherm of brede letters: breek liever een woord af dan dat de tabel buiten beeld loopt. */
+.kern th { hyphens: auto; overflow-wrap: anywhere; }
+@media (max-width: 24rem) { .kern th, .kern td { padding-left: .5rem; } .kern th:first-child, .kern td:first-child { padding-left: 0; } }
 .let { border: 1px solid var(--rand); padding: .75rem 1rem; margin-top: 1rem; font-size: .95rem; }
+.voorbehoud { margin: 0 0 1.25rem; border-width: 2px; border-color: #000; }
+.oud { max-width: 68rem; margin: 0 auto 1.5rem; width: calc(100% - 2 * clamp(1rem, 4vw, 2rem)); border: 2px solid var(--rood); }
 .legenda { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-top: .6rem; font-size: .9rem; min-height: 1.4rem; }
 .legenda span { display: inline-flex; align-items: center; gap: .5rem; }
 .legenda i { width: 1.4rem; border-top: 3px solid var(--blauw); }
@@ -110,6 +116,7 @@ thead th { font-size: .875rem; }
 .kiesbaar tr[aria-current=true] button { color: #000; text-decoration: none; }
 .kiesbaar td, .kiesbaar th { padding-block: .15rem; }
 .uitleg { margin-top: 3rem; padding-block: 2rem 3rem; border-top: 1px solid var(--lijn); }
+.uitleg h2:not(:first-child) { margin-top: 2rem; }
 .uitleg ul { padding-left: 1.2rem; max-width: 65ch; }
 .uitleg li { margin-top: .6rem; }
 @media print { .invoer, .balk { display: none; } }

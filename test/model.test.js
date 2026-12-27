@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   annuiteit, draagkrachtVan, extraInMaand, extraVoorDoel, inkomenVoor, maakSituatie, maand, maandrente, renteverloop, schema, spaarvergelijking, startjaarVan, vergelijk,
 } from '../site/js/model.js';
-import { REGELINGEN, RENTE, RENTEVAST_JAREN, rentevastePeriode } from '../site/js/regels.js';
+import { REGELINGEN, RENTE, RENTEVAST_JAREN, DRAAGKRACHT_JAAR, LAATSTE_JAAR, rentevastePeriode, verouderd } from '../site/js/regels.js';
 import { kalibreer, simuleer } from '../site/js/simulatie.js';
 
 const nu = maand(2030);
@@ -238,4 +238,17 @@ test('inkomensgroei: de draagkracht stijgt elk jaar in januari', () => {
   for (let i = 1; i < kwijt.length; i++) assert.ok(kwijt[i] <= kwijt[i - 1]);
   assert.ok(kwijt[3] < kwijt[0]);
   bijna(som(b.betaald), 30000 + b.totaleRente - b.kwijt, 0.05);
+});
+
+test('SF15-oud volgt SF15, behalve in de inkomensregels', () => {
+  const maak = (regeling) => maakSituatie({ schuld: 20000, regeling, nu, resterend: 120 });
+  const [a, b] = [maak('sf15'), maak('sf15oud')];
+  assert.deepEqual(schema(b, vlak(b, 3)), schema(a, vlak(a, 3)));
+  assert.equal(rentevastePeriode('sf15oud', 2019, 2027).rente, RENTE[2027].sf15);
+});
+
+test('gegevens zijn verouderd zodra de rente of een te oude vrijstelling ontbreekt', () => {
+  assert.equal(verouderd(Math.min(LAATSTE_JAAR, DRAAGKRACHT_JAAR + 1)), false);
+  assert.equal(verouderd(LAATSTE_JAAR + 1), true);
+  assert.equal(verouderd(DRAAGKRACHT_JAAR + 2), true);
 });

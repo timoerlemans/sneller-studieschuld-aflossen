@@ -1,5 +1,6 @@
-import { DRAAGKRACHT_JAAR, INFLATIE, LAATSTE_JAAR, REGELINGEN, RENTE, RENTEVAST_JAREN, GECONTROLEERD, rentevastePeriode, renteIn } from './regels.js';
+import { DRAAGKRACHT, DRAAGKRACHT_JAAR, INFLATIE, LAATSTE_JAAR, REGELINGEN, RENTE, RENTEVAST_JAREN, GECONTROLEERD, rentevastePeriode, renteIn, verouderd } from './regels.js';
 import { draagkrachtVan, extraInMaand, extraVoorDoel, inkomenVoor, jaarVan, maakSituatie, maand, renteverloop, schema, spaarvergelijking, startjaarVan, vergelijk } from './model.js';
+import { leesGetal } from './lezen.js';
 import { simuleer } from './simulatie.js';
 import { tekenGrafiek } from './grafiek.js';
 
@@ -23,14 +24,7 @@ const duur = (maanden) => {
   return delen.join(' en ');
 };
 
-/** Leest Nederlandse invoer: 25.000 / 25000 / 1.234,56 / 1234.56. Geeft NaN bij onzin. */
-function lees(tekst) {
-  let t = tekst.replace(/[€%\s\u00a0]/g, '');
-  if (!t) return null;
-  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
-  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
-  return /^\d+(\.\d*)?$/.test(t) ? Number(t) : NaN;
-}
+const leesEuro = (id) => leesGetal($(id).value, { bedrag: true });
 
 // ---------- invoer ----------
 const vandaag = new Date();
@@ -69,41 +63,48 @@ function vulStartjaren() {
 
 function leesSituatie() {
   const regeling = keuze('regeling');
-  const schuld = lees($('schuld').value);
+  const schuld = leesEuro('schuld');
   let goed = true;
+  let watMist = null;
   if (schuld === null) {
     fout('schuld', '');
     goed = false;
-  } else if (!(schuld > 0 && schuld <= 500000)) {
+  } else if (!(schuld >= 1 && schuld <= 500000)) {
     fout('schuld', 'Vul een bedrag in tussen € 1 en € 500.000.');
     goed = false;
   } else fout('schuld', '');
 
   const invoer = { schuld, regeling, nu: NU };
-  const inkomen = leesBedrag('inkomen', 1000000);
-  const groei = leesBedrag('groei', 10, true);
+  // Hoe het inkomen meetelt: 'bekend', 'onbekend', of 'oud' voor SF15-oud, waarvan we de inkomensregels niet meerekenen.
+  const inkomensoort = !DRAAGKRACHT[regeling] ? 'oud' : keuze('inkomenbekend') === 'ja' ? 'bekend' : 'onbekend';
+  $('blok-inkomen').hidden = inkomensoort === 'oud';
+  $('blok-bedrag').hidden = inkomensoort !== 'bekend';
+  const inkomen = inkomensoort === 'bekend' ? leesBedrag('inkomen', 1000000) : null;
+  const groei = inkomensoort === 'bekend' ? leesBedrag('groei', 10, true) : 0;
   $('blok-huishouden').hidden = inkomen === null;
   if (inkomen !== null && groei !== null) {
     const huishouden = keuze('huishouden');
     invoer.draagkracht = (jaar) => draagkrachtVan(regeling, inkomen, huishouden, groei, jaar - DIT_JAAR);
     invoer.groei = groei;
-  } else if (inkomen !== null) goed = false;
-  else if ($('inkomen').value.trim()) goed = false;
+  } else if (inkomensoort === 'bekend') {
+    if (goed && !$('inkomen').value.trim()) watMist = 'Vul nog je inkomen in, of kies ‘Weet ik niet’.';
+    goed = false;
+  }
   if (keuze('looptijd') === 'start') {
     fout('looptijd', '', 'jaren', 'maanden');
     invoer.startjaar = Number($('startjaar').value);
   } else {
-    const jaren = lees($('jaren').value);
-    const maanden = lees($('maanden').value) ?? 0;
+    const jaren = leesGetal($('jaren').value);
+    const maanden = leesGetal($('maanden').value) ?? 0;
     const totaal = jaren * 12 + maanden;
     const max = (REGELINGEN[regeling].looptijd + REGELINGEN[regeling].aanloop) * 12;
     const leeg = jaren === null && maanden === 0;
     const klopt = Number.isInteger(totaal) && maanden <= 11 && totaal >= 1 && totaal <= max;
     fout('looptijd', leeg || klopt ? '' : `Vul een looptijd in van 1 maand tot ${max / 12} jaar.`, 'jaren', 'maanden');
-    if (leeg || !klopt) return { situatie: null, goed: false, watMist: leeg && goed ? 'Vul nog in hoelang je looptijd nog duurt.' : null };
+    if (leeg || !klopt) return { situatie: null, goed: false, watMist: leeg && (goed || watMist) ? 'Vul nog in hoelang je looptijd nog duurt.' : null };
     invoer.resterend = totaal;
   }
-  return { situatie: { ...maakSituatie(invoer), groei: invoer.groei }, goed };
+  return { situatie: { ...maakSituatie(invoer), groei: invoer.groei, inkomensoort }, goed, watMist };
 }
 
 function vulRente(situatie) {
@@ -117,8 +118,8 @@ function vulRente(situatie) {
     $('rente-schatting').textContent = `Wij kennen het DUO-tarief voor ${p.van} nog niet en gebruiken dat van ${LAATSTE_JAAR}. Vul je eigen rente in; die staat in Mijn DUO.`;
   }
   $('rente-schatting').hidden = !geschat;
-  const rente = lees($('rente').value);
-  const later = lees($('later').value);
+  const rente = leesGetal($('rente').value);
+  const later = leesGetal($('later').value);
   const klopt = [rente, later].every((r) => r !== null && r >= 0 && r <= 15);
   fout('rente', klopt ? '' : 'Vul percentages in tussen 0 en 15.', 'rente', 'later');
   const vastTot = Number($('vasttot').value);
@@ -144,8 +145,10 @@ function vulTijden(situatie) {
   opties($('doeljaar'), jaren, jaren.some(([j]) => j === oud) ? oud : midden);
 }
 
+const PERCENTAGES = ['groei', 'spaarrente'];
+
 function leesBedrag(id, max, leegIsNul = false) {
-  const v = lees($(id).value);
+  const v = PERCENTAGES.includes(id) ? leesGetal($(id).value) : leesEuro(id);
   if (v === null) {
     fout(id, '');
     return leegIsNul ? 0 : null;
@@ -332,6 +335,12 @@ function toonHoofd() {
 
 /** Korte uitkomst voor de vaste balk op smalle schermen. */
 function balkTekst() {
+  const tekst = balkUitkomst();
+  // Zonder inkomen is de uitkomst niet zeker; dat moet ook in de balk staan.
+  return stand.situatie.inkomensoort === 'bekend' ? tekst : `Zonder je inkomen: ${tekst[0].toLowerCase()}${tekst.slice(1)}`;
+}
+
+function balkUitkomst() {
   const { soort, plan, bespaard, sparen } = stand;
   if (soort === 'sparen') return Math.abs(sparen.verschil) < 1 ? 'Aflossen en sparen: gelijk' : `${sparen.verschil > 0 ? 'Aflossen' : 'Sparen'} levert ${euro(Math.abs(sparen.verschil))} meer op`;
   if (soort === 'doel') return plan.perMaand ? `Nodig: ${euro(plan.perMaand)} per maand extra` : 'Je hoeft niets extra te betalen';
@@ -350,9 +359,14 @@ const krijgtNieuweRente = () => maand(stand.rente.vastTot + 1) < NU + stand.basi
 function toonWaarschuwing() {
   const { situatie, rente, bedrag, volBedrag, basis } = stand;
   const later = situatie.aflosStart > NU;
-  if (situatie.draagkracht === null) {
+  const bekend = situatie.inkomensoort === 'bekend';
+  $('voorbehoud').hidden = bekend;
+  $('draagkracht').hidden = !bekend;
+  if (situatie.inkomensoort === 'oud') {
+    zet($('voorbehoud'), '**We rekenen je inkomen niet mee.** Voor SF15-oud gelden eigen inkomensregels. DUO verlaagt je maandbedrag alleen als je daar zelf om vraagt. Heb je een verlaagd maandbedrag, dan klopt deze uitkomst niet en kan extra aflossen zelfs geld kosten.');
+  } else if (!bekend) {
     const grens = (huishouden) => euro(Math.ceil(inkomenVoor(situatie.regeling, volBedrag, huishouden) / 100) * 100);
-    zet($('draagkracht'), `**Is je inkomen lager dan ongeveer ${grens('alleen')} per jaar?** Dan ${later ? 'betaal je straks' : 'betaal je'} minder dan ${euro(volBedrag)} per maand en klopt deze uitkomst niet. Met een partner of kinderen ligt die grens op ${grens('samen')}. Vul je inkomen in om het mee te rekenen. Extra aflossen kan dan minder opleveren, of zelfs geld kosten.`);
+    zet($('voorbehoud'), `**Deze uitkomst geldt alleen als je inkomen hoger is dan ongeveer ${grens('alleen')} per jaar.** Met een partner of kinderen is dat ${grens('samen')}. Verdien je minder, dan ${later ? 'betaal je straks' : 'betaal je'} minder dan ${euro(volBedrag)} per maand. Extra aflossen levert dan minder op, of kost zelfs geld.`);
   } else if (bedrag < volBedrag) {
     zet($('draagkracht'), `**Door je inkomen ${later ? 'betaal je straks eerst' : 'betaal je nu'} ${bedrag ? `${euro(bedrag)} per maand in plaats van ${euro(volBedrag)}` : 'niets per maand'}.** We rekenen met een inkomen dat elk jaar ${getal(situatie.groei, situatie.groei % 1 ? 2 : 0)}% groeit. Ga je meer verdienen, dan betaal je meer${basis.kwijt > 0 ? ' en wordt er minder kwijtgescholden. Extra aflossen kan dan gunstiger uitpakken' : ''}.`);
   } else {
@@ -525,6 +539,13 @@ const jarenlijst = Object.keys(RENTE);
 $('bereik').textContent = `van ${jarenlijst[0]} tot en met ${jarenlijst.at(-1)}`;
 $('controle').textContent = GECONTROLEERD;
 document.querySelector('#indexeer + span').firstChild.textContent = `Elk jaar ${INFLATIE}% verhogen`;
+if (verouderd(DIT_JAAR)) {
+  $('verouderd').hidden = false;
+  zet($('verouderd'), `**De cijfers op deze site zijn verouderd.** We hebben de DUO-gegevens voor ${DIT_JAAR} nog niet verwerkt, dus de uitkomst kan afwijken. Controleer je rente en maandbedrag in Mijn DUO.`);
+} else if (DIT_JAAR > DRAAGKRACHT_JAAR) {
+  $('vrijstelling-let').hidden = false;
+  $('vrijstelling-let').textContent = `We rekenen nog met de inkomensgrenzen van ${DRAAGKRACHT_JAAR}. Die van ${DIT_JAAR} zijn nog niet verwerkt, dus je maandbedrag kan iets afwijken.`;
+}
 $('vrijstelling-jaar').textContent = DRAAGKRACHT_JAAR;
 $('vrijstelling-groei').textContent = `${INFLATIE}%`;
 $('groei').value = INFLATIE;

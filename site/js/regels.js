@@ -33,10 +33,12 @@ export const RENTE = {
  * eersteMaand: maand van het startjaar waarin de eerste betaling valt.
  * tarief:      kolom in RENTE.
  * minimum:     laagste wettelijke maandbedrag in euro's. De wet noemt een bedrag per jaar.
+ * SF15-oud verschilt alleen in de inkomensregels. Die rekenen we niet mee, dus het staat niet in DRAAGKRACHT.
  */
 export const REGELINGEN = {
   sf35: { naam: 'SF35', looptijd: 35, aanloop: 2, eersteMaand: 1, tarief: 'sf35', minimum: 60 / 12 },
   sf15: { naam: 'SF15', looptijd: 15, aanloop: 2, eersteMaand: 1, tarief: 'sf15', minimum: 545 / 12 },
+  sf15oud: { naam: 'SF15-oud', looptijd: 15, aanloop: 2, eersteMaand: 1, tarief: 'sf15', minimum: 545 / 12 },
   lllk: { naam: 'Levenlanglerenkrediet', looptijd: 15, aanloop: 0, eersteMaand: 5, tarief: 'sf35', minimum: 545 / 12 },
 };
 
@@ -62,6 +64,12 @@ export const INFLATIE = 2;
 
 const EERSTE_JAAR = Math.min(...Object.keys(RENTE).map(Number));
 export const LAATSTE_JAAR = Math.max(...Object.keys(RENTE).map(Number));
+
+/**
+ * Zijn de DUO-gegevens te oud om in `jaar` mee te rekenen? De rente voor een jaar is al in het najaar ervoor bekend.
+ * De vrijstelling komt later, dus daarvan mag het vorige jaar nog.
+ */
+export const verouderd = (jaar) => jaar > LAATSTE_JAAR || jaar > DRAAGKRACHT_JAAR + 1;
 
 /** Rente voor een regeling in een jaar. Onbekende jaren krijgen het dichtstbijzijnde bekende tarief. */
 export function renteIn(regeling, jaar) {
