@@ -1,7 +1,7 @@
 // Simulatie van toekomstige rentes. De spreiding komt uit de openbare DUO-tarieven in regels.js.
 
 import { RENTE, REGELINGEN } from './regels.js';
-import { renteverloop, schema } from './model.js';
+import { renteverloop, schema, voordeel } from './model.js';
 
 /**
  * Schat uit de tariefgeschiedenis hoe sterk de rente per jaar beweegt.
@@ -69,7 +69,7 @@ export function simuleer(situatie, rente, plan, { aantal = 1000, zaad = 1 } = {}
       basisRente[m][i] = basis.renteTotaal[m];
       keuzeRente[m][i] = keuze.renteTotaal[m];
     }
-    bespaard[i] = basis.totaleRente - keuze.totaleRente;
+    bespaard[i] = voordeel(basis, keuze);
     klaar[i] = keuze.klaar;
   }
 

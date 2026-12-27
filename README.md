@@ -1,6 +1,6 @@
 # Sneller studieschuld aflossen
 
-Statische website waarop je uitrekent wat extra aflossen op je studieschuld bij DUO oplevert. Je vult je schuld, aflosregeling en looptijd in en kiest een situatie:
+Statische website waarop je uitrekent wat extra aflossen op je studieschuld bij DUO oplevert. Je vult je schuld, aflosregeling, looptijd en eventueel je inkomen in en kiest een situatie:
 
 - elke maand extra aflossen;
 - één keer extra aflossen;
@@ -33,7 +33,7 @@ Open daarna http://localhost:8000. De tests draaien met `npm test` (Node 22 of n
 
 ## Elk jaar bijwerken
 
-DUO maakt in het najaar de rente voor het volgende jaar bekend. Voeg die toe aan `RENTE` in `site/js/regels.js`, controleer daar ook de minimumbedragen en pas `GECONTROLEERD` aan. De site gebruikt het nieuwste tarief vanzelf als verwachte rente.
+DUO maakt in het najaar de rente voor het volgende jaar bekend. Voeg die toe aan `RENTE` in `site/js/regels.js`, controleer daar ook de minimumbedragen en de vrijstellingen in `DRAAGKRACHT` en pas `GECONTROLEERD` aan. De site gebruikt het nieuwste tarief vanzelf als verwachte rente.
 
 ## Publiceren
 
